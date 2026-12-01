@@ -1,0 +1,158 @@
+package com.example.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+private val ClinicalLightScheme = lightColorScheme(
+    primary = ClinicalTealPrimary,
+    onPrimary = ClinicalTealOnPrimary,
+    primaryContainer = ClinicalTealContainer,
+    onPrimaryContainer = ClinicalTealOnContainer,
+    secondary = ClinicalSageSecondary,
+    onSecondary = ClinicalSageOnSecondary,
+    secondaryContainer = ClinicalSageContainer,
+    onSecondaryContainer = ClinicalSageOnContainer,
+    tertiary = ClinicalAmberTertiary,
+    onTertiary = ClinicalAmberOnTertiary,
+    tertiaryContainer = ClinicalAmberContainer,
+    onTertiaryContainer = ClinicalAmberOnContainer,
+    background = OffWhiteBackground,
+    onBackground = InkPrimary,
+    surface = SurfaceWhite,
+    onSurface = InkPrimary,
+    surfaceVariant = SurfaceVariantMist,
+    onSurfaceVariant = InkSecondary,
+    surfaceContainerLow = SurfaceContainerLow,
+    surfaceContainer = SurfaceWhite,
+    surfaceContainerHigh = SurfaceContainerHigh,
+    outline = OutlineSubtle,
+    outlineVariant = OutlineVariantSoft,
+    error = ErrorRedLight,
+    onError = Color.White,
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = OnErrorContainerLight
+)
+
+private val ClinicalDarkScheme = darkColorScheme(
+    primary = ClinicalTealDark,
+    onPrimary = ClinicalTealOnDark,
+    primaryContainer = ClinicalTealContainerDark,
+    onPrimaryContainer = ClinicalTealOnContainerDark,
+    secondary = ClinicalSageDark,
+    onSecondary = ClinicalSageOnDark,
+    secondaryContainer = ClinicalSageContainerDark,
+    onSecondaryContainer = ClinicalSageOnContainerDark,
+    tertiary = ClinicalAmberDark,
+    onTertiary = ClinicalAmberOnDark,
+    tertiaryContainer = ClinicalAmberContainerDark,
+    onTertiaryContainer = ClinicalAmberOnContainerDark,
+    background = DarkCanvas,
+    onBackground = DarkInkPrimary,
+    surface = DarkSurface,
+    onSurface = DarkInkPrimary,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkInkSecondary,
+    surfaceContainerLow = DarkSurface,
+    surfaceContainer = DarkSurfaceVariant,
+    surfaceContainerHigh = DarkSurfaceHigh,
+    outline = DarkOutline,
+    outlineVariant = DarkSurfaceHigh,
+    error = ErrorRedDark,
+    onError = Color(0xFF601410),
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark
+)
+
+val ClinicalShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp)
+)
+
+data class EvidenceBadgePalette(
+    val guidelineBg: Color,
+    val guidelineFg: Color,
+    val metaBg: Color,
+    val metaFg: Color,
+    val rctBg: Color,
+    val rctFg: Color,
+    val obsBg: Color,
+    val obsFg: Color,
+    val preprintBg: Color,
+    val preprintFg: Color,
+    val labelBg: Color,
+    val labelFg: Color
+)
+
+private val LightBadgePalette = EvidenceBadgePalette(
+    guidelineBg = BadgeGuidelineBgLight,
+    guidelineFg = BadgeGuidelineFgLight,
+    metaBg = BadgeMetaBgLight,
+    metaFg = BadgeMetaFgLight,
+    rctBg = BadgeRctBgLight,
+    rctFg = BadgeRctFgLight,
+    obsBg = BadgeObsBgLight,
+    obsFg = BadgeObsFgLight,
+    preprintBg = BadgePreprintBgLight,
+    preprintFg = BadgePreprintFgLight,
+    labelBg = BadgeLabelBgLight,
+    labelFg = BadgeLabelFgLight
+)
+
+private val DarkBadgePalette = EvidenceBadgePalette(
+    guidelineBg = BadgeGuidelineBgDark,
+    guidelineFg = BadgeGuidelineFgDark,
+    metaBg = BadgeMetaBgDark,
+    metaFg = BadgeMetaFgDark,
+    rctBg = BadgeRctBgDark,
+    rctFg = BadgeRctFgDark,
+    obsBg = BadgeObsBgDark,
+    obsFg = BadgeObsFgDark,
+    preprintBg = BadgePreprintBgDark,
+    preprintFg = BadgePreprintFgDark,
+    labelBg = BadgeLabelBgDark,
+    labelFg = BadgeLabelFgDark
+)
+
+val LocalEvidenceBadges = staticCompositionLocalOf { LightBadgePalette }
+
+enum class ThemePreference(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark")
+}
+
+@Composable
+fun EvidenceIndiaTheme(
+    themePreference: ThemePreference = ThemePreference.SYSTEM,
+    content: @Composable () -> Unit
+) {
+    val useDarkTheme = when (themePreference) {
+        ThemePreference.SYSTEM -> isSystemInDarkTheme()
+        ThemePreference.LIGHT -> false
+        ThemePreference.DARK -> true
+    }
+
+    val colorScheme = if (useDarkTheme) ClinicalDarkScheme else ClinicalLightScheme
+    val badges = if (useDarkTheme) DarkBadgePalette else LightBadgePalette
+
+    CompositionLocalProvider(LocalEvidenceBadges provides badges) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = ClinicalTypography,
+            shapes = ClinicalShapes,
+            content = content
+        )
+    }
+}

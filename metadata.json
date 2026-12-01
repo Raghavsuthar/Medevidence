@@ -1,0 +1,6 @@
+{
+  "name": "EvidenceIndia",
+  "description": "Free evidence-based clinical question-answering tool for healthcare professionals and medical students in India, grounded in PubMed, Europe PMC, ClinicalTrials.gov, openFDA, DailyMed, and Indian clinical guidelines with inline citations and deterministic clinical calculators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

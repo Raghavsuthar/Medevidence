@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">EvidenceIndia</string>
+    <string name="app_tagline">Evidence-based clinical answers grounded in real literature</string>
+    <string name="audience_badge">For healthcare professionals &amp; students</string>
+    <string name="clinical_disclaimer">For healthcare professionals. Informational only; not a substitute for clinical judgement. Verify before acting.</string>
+    <string name="privacy_notice">No login required. History stays on your device only. Do not enter patient names or identifiers.</string>
+    <string name="search_hint">Ask a clinical question in English, Hindi, or Gujarati…</string>
+    <string name="followup_hint">Ask a follow-up question…</string>
+    <string name="nav_ask">Ask</string>
+    <string name="nav_calculators">Calculators</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_methodology">About</string>
+    <string name="insufficient_evidence">Insufficient evidence found in retrieved peer-reviewed sources and guidelines to answer this question reliably.</string>
+    <string name="emergency_banner_title">Urgent Safety &amp; Crisis Support (India)</string>
+    <string name="emergency_banner_body">If this involves an acute medical emergency, overdose, or self-harm risk, seek immediate emergency care (dial 112) or contact Tele-MANAS (India) at 14416 / 1-800-891-4416 (24x7, free, confidential).</string>
+    <string name="preprint_warning">Preprint — not peer-reviewed</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_export_pdf">PDF</string>
+    <string name="action_share">Share</string>
+    <string name="action_save">Save</string>
+    <string name="action_saved">Saved</string>
+    <string name="action_translate">Translate</string>
+    <string name="action_report">Report</string>
+</resources>
