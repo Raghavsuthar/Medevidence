@@ -1,7 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -11,14 +15,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -26,15 +33,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -71,6 +75,7 @@ import com.example.domain.model.ConfidenceLevel
 import com.example.domain.model.EvidenceLevel
 import com.example.domain.model.RetrievedSource
 import com.example.domain.model.SourceType
+import com.example.ui.theme.EditorialKickerStyle
 import com.example.ui.theme.LocalEvidenceBadges
 import com.example.ui.theme.MonoCitationStyle
 
@@ -91,14 +96,17 @@ fun EvidenceLevelBadge(
     }
     Surface(
         color = bg,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(4.dp),
         modifier = modifier
     ) {
         Text(
             text = level.label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.5.sp
+            ),
             color = fg,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
         )
     }
 }
@@ -116,23 +124,23 @@ fun ConfidenceBadge(
     }
     Surface(
         color = bg,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(4.dp),
         modifier = modifier
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         ) {
-            Icon(
-                imageVector = if (level == ConfidenceLevel.HIGH) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
-                contentDescription = level.label,
-                tint = fg,
-                modifier = Modifier.size(14.dp)
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(fg)
             )
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = level.label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = fg
             )
         }
@@ -164,8 +172,8 @@ fun CitedText(
                 val src = sourceByIndex[idx]
                 map[key] = InlineTextContent(
                     placeholder = Placeholder(
-                        width = if (idx >= 10) 28.sp else 23.sp,
-                        height = 18.sp,
+                        width = if (idx >= 10) 26.sp else 21.sp,
+                        height = 17.sp,
                         placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
                     )
                 ) {
@@ -173,7 +181,7 @@ fun CitedText(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .padding(horizontal = 1.dp)
-                            .clip(RoundedCornerShape(5.dp))
+                            .clip(RoundedCornerShape(4.dp))
                             .background(MaterialTheme.colorScheme.primaryContainer)
                             .clickable(enabled = src != null) {
                                 if (src != null) onCitationClick(src)
@@ -184,7 +192,7 @@ fun CitedText(
                             text = "$idx",
                             style = MonoCitationStyle.copy(
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             ),
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
@@ -218,6 +226,152 @@ fun CitedText(
     )
 }
 
+/**
+ * Editorial callout for the clinical Bottom Line: crisp left teal accent bar
+ * over a whisper-soft cool-neutral container with confidence indicator.
+ */
+@Composable
+fun BottomLineCallout(
+    confidence: ConfidenceLevel,
+    confidenceReason: String,
+    bottomLineText: String,
+    sources: List<RetrievedSource>,
+    onCitationClick: (RetrievedSource) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.5.dp)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "BOTTOM LINE",
+                        style = EditorialKickerStyle,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    ConfidenceBadge(confidence)
+                }
+                CitedText(
+                    text = bottomLineText,
+                    sources = sources,
+                    onCitationClick = onCitationClick,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (confidenceReason.isNotBlank()) {
+                    Text(
+                        text = confidenceReason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Minimalist Swiss medical journal section separated by a crisp hairline divider.
+ * Supports subtle tap-to-collapse without outer card chrome or box borders.
+ */
+@Composable
+fun EditorialSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    kicker: String? = null,
+    initiallyExpanded: Boolean = true,
+    showTopDivider: Boolean = true,
+    trailingBadge: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (showTopDivider) {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .minimumInteractiveComponentSize()
+                .padding(vertical = 12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                if (!kicker.isNullOrBlank()) {
+                    Text(
+                        text = kicker.uppercase(),
+                        style = EditorialKickerStyle,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(2.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            if (trailingBadge != null) {
+                Spacer(Modifier.width(8.dp))
+                trailingBadge()
+            }
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
+                expandVertically(spring(stiffness = Spring.StiffnessMediumLow)),
+            exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
+                shrinkVertically(spring(stiffness = Spring.StiffnessMedium))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp)
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * Retained API wrapper delegating cleanly to the minimalist [EditorialSection].
+ */
 @Composable
 fun CollapsibleClinicalCard(
     title: String,
@@ -228,99 +382,59 @@ fun CollapsibleClinicalCard(
     trailingBadge: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(initiallyExpanded) }
-    val containerColor = if (accentContainer) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
-
-    Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .minimumInteractiveComponentSize()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                if (trailingBadge != null) {
-                    trailingBadge()
-                    Spacer(Modifier.width(6.dp))
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically(),
-                exit = shrinkVertically()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                ) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                    content()
-                }
-            }
+    if (accentContainer) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = modifier.fillMaxWidth()
+        ) {
+            EditorialSection(
+                title = title,
+                initiallyExpanded = initiallyExpanded,
+                showTopDivider = false,
+                trailingBadge = trailingBadge,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                content = content
+            )
         }
+    } else {
+        EditorialSection(
+            title = title,
+            modifier = modifier,
+            initiallyExpanded = initiallyExpanded,
+            showTopDivider = true,
+            trailingBadge = trailingBadge,
+            content = content
+        )
     }
 }
 
 @Composable
 fun ClinicalDisclaimerBanner(modifier: Modifier = Modifier) {
     Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
             verticalAlignment = Alignment.Top,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
         ) {
             Icon(
                 imageVector = Icons.Rounded.Info,
                 contentDescription = "Clinical disclaimer",
-                tint = MaterialTheme.colorScheme.tertiary,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .padding(top = 1.dp)
-                    .size(16.dp)
+                    .size(14.dp)
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = AppConfig.CLINICAL_DISCLAIMER,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -335,7 +449,7 @@ fun EmergencyCrisisBanner(
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
         modifier = modifier
             .fillMaxWidth()
             .testTag("emergency_crisis_banner")
@@ -346,7 +460,7 @@ fun EmergencyCrisisBanner(
                     imageVector = Icons.Rounded.Warning,
                     contentDescription = "Emergency alert",
                     tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -365,19 +479,21 @@ fun EmergencyCrisisBanner(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onCallTeleManas,
+                    shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
                     ),
                     modifier = Modifier.testTag("call_telemanas_button")
                 ) {
-                    Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Tele-MANAS 14416")
                 }
                 OutlinedButton(
                     onClick = onCallEmergency,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
                     modifier = Modifier.testTag("call_emergency_112_button")
                 ) {
                     Text("Dial 112", color = MaterialTheme.colorScheme.onErrorContainer)
@@ -396,6 +512,7 @@ fun CitationPreviewBottomSheet(
     onOpenUrl: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val highlightColor = MaterialTheme.colorScheme.primaryContainer
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -405,46 +522,34 @@ fun CitationPreviewBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = "[${source.displayIndex}]",
-                        style = MonoCitationStyle.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+                Text(
+                    text = "[${source.displayIndex}]",
+                    style = MonoCitationStyle.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
+                    color = MaterialTheme.colorScheme.primary
+                )
                 EvidenceLevelBadge(source.evidenceLevel)
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = source.sourceType.displayName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+                Text(
+                    text = source.sourceType.displayName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             if (source.isPreprint) {
                 Spacer(Modifier.height(10.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Preprint — NOT peer-reviewed. Interpret with caution and verify against published guidelines.",
+                        text = "Preprint — Not peer-reviewed. Interpret with caution and verify against published guidelines.",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.padding(10.dp)
@@ -466,7 +571,7 @@ fun CitationPreviewBottomSheet(
             )
             Spacer(Modifier.height(4.dp))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
@@ -481,21 +586,23 @@ fun CitationPreviewBottomSheet(
                 )
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = 16.dp)
+            )
 
             Text(
-                text = "Retrieved Abstract / Grounded Excerpt",
-                style = MaterialTheme.typography.labelLarge,
+                text = "RETRIEVED EXCERPT",
+                style = EditorialKickerStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
 
-            // Highlight the best matching supporting sentence inside the retrieved abstract
-            val highlightedAbstract = remember(source.abstractText, queryHighlightTerms) {
+            val highlightedAbstract = remember(source.abstractText, queryHighlightTerms, highlightColor) {
                 highlightBestSentence(
                     abstractText = source.abstractText,
                     terms = queryHighlightTerms,
-                    highlightBg = Color(0x400D5C63)
+                    highlightBg = highlightColor
                 )
             }
             Text(
@@ -504,13 +611,14 @@ fun CitationPreviewBottomSheet(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
                     onClick = { onOpenUrl(source.url) },
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("open_source_url_button")
@@ -522,6 +630,7 @@ fun CitationPreviewBottomSheet(
                 if (source.sourceType == SourceType.CLINICAL_TRIALS) {
                     OutlinedButton(
                         onClick = { onOpenUrl(AppConfig.CTRI_SEARCH_URL) },
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("open_ctri_india_button")
                     ) {
                         Text("CTRI India")

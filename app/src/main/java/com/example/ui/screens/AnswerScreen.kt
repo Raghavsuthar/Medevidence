@@ -2,12 +2,11 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,56 +21,47 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.HealthAndSafety
-import androidx.compose.material.icons.rounded.LibraryBooks
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -86,20 +76,21 @@ import com.example.domain.model.ClinicalAnswerRecord
 import com.example.domain.model.FeedbackVote
 import com.example.domain.model.RetrievedSource
 import com.example.domain.model.SourceOutcome
+import com.example.ui.components.BottomLineCallout
 import com.example.ui.components.CitationPreviewBottomSheet
 import com.example.ui.components.CitedText
 import com.example.ui.components.ClinicalDisclaimerBanner
-import com.example.ui.components.CollapsibleClinicalCard
-import com.example.ui.components.ConfidenceBadge
+import com.example.ui.components.EditorialSection
 import com.example.ui.components.EmergencyCrisisBanner
 import com.example.ui.components.EvidenceLevelBadge
+import com.example.ui.theme.EditorialKickerStyle
 import com.example.ui.theme.MonoCitationStyle
 import com.example.ui.util.ClinicalExportHelper
 import com.example.ui.viewmodel.AnswerLanguage
 import com.example.ui.viewmodel.AnswerUiState
 import com.example.ui.viewmodel.EvidenceUiState
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnswerScreen(
     state: EvidenceUiState,
@@ -123,94 +114,117 @@ fun AnswerScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
+            Column {
+                TopAppBar(
+                    title = {
                         Text(
-                            text = successRecord?.mode?.label ?: state.selectedMode.label,
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "${successRecord?.mode?.label ?: state.selectedMode.label} · ${successRecord?.specialty?.displayName ?: state.selectedSpecialty.displayName}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = successRecord?.specialty?.displayName ?: state.selectedSpecialty.displayName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("answer_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to search")
-                    }
-                },
-                actions = {
-                    if (successRecord != null) {
+                    },
+                    navigationIcon = {
                         IconButton(
-                            onClick = onToggleSave,
-                            modifier = Modifier.testTag("save_to_library_button")
+                            onClick = onBack,
+                            modifier = Modifier.testTag("answer_back_button")
                         ) {
                             Icon(
-                                imageVector = if (successRecord.isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                                contentDescription = if (successRecord.isSaved) "Remove from Library" else "Save to Library",
-                                tint = if (successRecord.isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back to search",
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        IconButton(
-                            onClick = { ClinicalExportHelper.sharePlainText(context, successRecord) },
-                            modifier = Modifier.testTag("share_answer_button")
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Share evidence summary")
+                    },
+                    actions = {
+                        if (successRecord != null) {
+                            IconButton(
+                                onClick = onToggleSave,
+                                modifier = Modifier.testTag("save_to_library_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (successRecord.isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                    contentDescription = if (successRecord.isSaved) "Remove from Library" else "Save to Library",
+                                    tint = if (successRecord.isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(
+                                onClick = { ClinicalExportHelper.sharePlainText(context, successRecord) },
+                                modifier = Modifier.testTag("share_answer_button")
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Share,
+                                    contentDescription = "Share evidence summary",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
                 )
-            )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
         },
         bottomBar = {
             if (successRecord != null && !successRecord.analysis.isHarmfulRequest) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 4.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    color = MaterialTheme.colorScheme.background,
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .imePadding()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = state.followUpInput,
-                            onValueChange = onFollowUpInputChange,
-                            placeholder = { Text("Ask a follow-up (keeps context)…", style = MaterialTheme.typography.bodySmall) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                            keyboardActions = KeyboardActions(onSend = { onSubmitFollowUp(null) }),
+                    Column {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("followup_input")
-                        )
-                        IconButton(
-                            onClick = { onSubmitFollowUp(null) },
-                            enabled = state.followUpInput.isNotBlank(),
-                            modifier = Modifier.testTag("followup_send_button")
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Send follow-up",
-                                tint = MaterialTheme.colorScheme.primary
+                            OutlinedTextField(
+                                value = state.followUpInput,
+                                onValueChange = onFollowUpInputChange,
+                                placeholder = {
+                                    Text(
+                                        "Ask a follow-up question…",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(24.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(onSend = { onSubmitFollowUp(null) }),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("followup_input")
                             )
+                            IconButton(
+                                onClick = { onSubmitFollowUp(null) },
+                                enabled = state.followUpInput.isNotBlank(),
+                                modifier = Modifier.testTag("followup_send_button")
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = "Send follow-up",
+                                    tint = if (state.followUpInput.isNotBlank()) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -228,7 +242,7 @@ fun AnswerScreen(
 
                 is AnswerUiState.Loading -> {
                     LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 720.dp)
@@ -243,17 +257,17 @@ fun AnswerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 560.dp)
-                            .padding(24.dp)
+                            .widthIn(max = 520.dp)
+                            .padding(28.dp)
                     ) {
                         Icon(
                             Icons.Rounded.ErrorOutline,
                             contentDescription = "Error",
                             tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(36.dp)
                         )
                         Text(
-                            text = "Unable to complete evidence retrieval",
+                            text = "Unable to complete retrieval",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -262,11 +276,13 @@ fun AnswerScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(Modifier.height(4.dp))
                         Button(
                             onClick = { onRetry(ui.query) },
+                            shape = MaterialTheme.shapes.small,
                             modifier = Modifier.testTag("retry_search_button")
                         ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Retry Search")
                         }
@@ -306,7 +322,6 @@ fun AnswerScreen(
         }
     }
 
-    // Citation Preview Modal Bottom Sheet
     val previewSource = state.previewSource
     if (previewSource != null && successRecord != null) {
         val highlightTerms = buildList {
@@ -325,7 +340,6 @@ fun AnswerScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AnswerSuccessBody(
     record: ClinicalAnswerRecord,
@@ -346,8 +360,7 @@ private fun AnswerSuccessBody(
     onCallEmergency: () -> Unit
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 720.dp)
@@ -357,146 +370,178 @@ private fun AnswerSuccessBody(
             item {
                 EmergencyCrisisBanner(
                     onCallTeleManas = onCallTeleManas,
-                    onCallEmergency = onCallEmergency
+                    onCallEmergency = onCallEmergency,
+                    modifier = Modifier.padding(bottom = 16.dp)
                 )
             }
         }
 
-        // Clinical Query Header & Metadata
+        // Editorial Question Title + Single-Line Metadata + Utility Strip
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = record.query,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onBackground
                 )
+
                 if (!record.analysis.originalLanguage.equals("English", ignoreCase = true) &&
                     record.analysis.englishQuery.isNotBlank() &&
                     !record.analysis.englishQuery.equals(record.query, ignoreCase = true)
                 ) {
                     Text(
-                        text = "Translated from ${record.analysis.originalLanguage}: ${record.analysis.englishQuery}",
+                        text = "Query (${record.analysis.originalLanguage}): ${record.analysis.englishQuery}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    MetaPill("Searched on ${CitationFormatter.formatDate(record.searchedAtEpochMs)}")
-                    MetaPill("${record.sources.size} verified sources")
-                    if (record.fromCache) MetaPill("7-day local cache")
-                    if (threadSize > 1) MetaPill("Thread turn #$threadSize")
+
+                val metaParts = buildList {
+                    add(CitationFormatter.formatDate(record.searchedAtEpochMs))
+                    add("${record.sources.size} verified sources")
+                    if (record.fromCache) add("7-day cache")
+                    if (threadSize > 1) add("Follow-up #$threadSize")
                     if (record.validationReport.strippedClaims > 0) {
-                        MetaPill("Validator stripped ${record.validationReport.strippedClaims} uncited claim(s)")
+                        add("${record.validationReport.strippedClaims} uncited stripped")
                     }
                 }
-            }
-        }
+                Text(
+                    text = metaParts.joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-        // Mandatory Clinical Disclaimer on EVERY answer
-        item { ClinicalDisclaimerBanner() }
-
-        // Source Status Bar (Transparent partial failures / timeouts)
-        if (record.sourceStatuses.isNotEmpty()) {
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(record.sourceStatuses.filter { it.outcome !is SourceOutcome.Skipped }) { entry ->
-                        val (label, isIssue) = when (val o = entry.outcome) {
-                            is SourceOutcome.Success -> "${entry.sourceType.displayName}: ${o.count}" to false
-                            SourceOutcome.TimedOut -> "${entry.sourceType.displayName}: timed out" to true
-                            is SourceOutcome.Failed -> "${entry.sourceType.displayName}: unavailable" to true
-                            SourceOutcome.Skipped -> "" to false
+                // Compact source retrieval summary (clean text, highlights issues only if present)
+                val activeStatuses = record.sourceStatuses.filter { it.outcome !is SourceOutcome.Skipped }
+                if (activeStatuses.isNotEmpty()) {
+                    val okSummary = activeStatuses.mapNotNull { entry ->
+                        val o = entry.outcome as? SourceOutcome.Success ?: return@mapNotNull null
+                        if (o.count > 0) "${entry.sourceType.displayName} (${o.count})" else null
+                    }
+                    val issueSummary = activeStatuses.mapNotNull { entry ->
+                        when (entry.outcome) {
+                            SourceOutcome.TimedOut -> "${entry.sourceType.displayName} timed out"
+                            is SourceOutcome.Failed -> "${entry.sourceType.displayName} unavailable"
+                            else -> null
                         }
-                        Surface(
-                            color = if (isIssue) {
-                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
-                            },
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isIssue) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                    }
+                    if (okSummary.isNotEmpty()) {
+                        Text(
+                            text = "Indexed: ${okSummary.joinToString(" · ")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                        )
+                    }
+                    if (issueSummary.isNotEmpty()) {
+                        Text(
+                            text = "Partial retrieval: ${issueSummary.joinToString(" · ")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
-            }
-        }
 
-        // Quick Actions Bar (Copy Vancouver, PDF, Translate, Refresh Live)
-        if (!record.analysis.isHarmfulRequest && record.sources.isNotEmpty()) {
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        AssistChip(
-                            onClick = onCopyVancouver,
-                            label = { Text("Copy Vancouver") },
-                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            modifier = Modifier.testTag("copy_vancouver_button")
-                        )
-                    }
-                    item {
-                        AssistChip(
-                            onClick = onExportPdf,
-                            label = { Text("Export PDF") },
-                            leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            modifier = Modifier.testTag("export_pdf_button")
-                        )
-                    }
-                    if (record.fromCache) {
+                // Single-row compact utility strip (Language + Copy + PDF + Refresh)
+                if (!record.analysis.isHarmfulRequest && record.sources.isNotEmpty()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        AnswerLanguage.entries.forEach { lang ->
+                            item {
+                                val selected = selectedLanguage == lang
+                                Surface(
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                                        else MaterialTheme.colorScheme.outlineVariant
+                                    ),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { onSelectLanguage(lang) }
+                                        .testTag("translate_${lang.name.lowercase()}_chip")
+                                ) {
+                                    Text(
+                                        text = lang.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                        ),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (isTranslating) {
+                            item {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier
+                                        .padding(horizontal = 4.dp)
+                                        .size(14.dp)
+                                )
+                            }
+                        }
+
                         item {
-                            AssistChip(
-                                onClick = onRefreshLive,
-                                label = { Text("Refresh Live") },
-                                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            MinimalActionPill(
+                                label = "Copy",
+                                icon = Icons.Rounded.ContentCopy,
+                                onClick = onCopyVancouver,
+                                tag = "copy_vancouver_button"
                             )
                         }
+                        item {
+                            MinimalActionPill(
+                                label = "PDF",
+                                icon = Icons.Rounded.PictureAsPdf,
+                                onClick = onExportPdf,
+                                tag = "export_pdf_button"
+                            )
+                        }
+                        if (record.fromCache) {
+                            item {
+                                MinimalActionPill(
+                                    label = "Refresh",
+                                    icon = Icons.Rounded.Refresh,
+                                    onClick = onRefreshLive,
+                                    tag = "refresh_live_button"
+                                )
+                            }
+                        }
                     }
-                }
-            }
 
-            // Translation Bar (English / Hindi / Gujarati)
-            item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        Icons.Rounded.Translate,
-                        contentDescription = "Translate answer",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    AnswerLanguage.entries.forEach { lang ->
-                        FilterChip(
-                            selected = selectedLanguage == lang,
-                            onClick = { onSelectLanguage(lang) },
-                            label = { Text(lang.label, style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.testTag("translate_${lang.name.lowercase()}_chip")
+                    if (!translationError.isNullOrBlank()) {
+                        Text(
+                            text = translationError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
-                    if (isTranslating) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                    }
-                }
-                if (!translationError.isNullOrBlank()) {
-                    Text(
-                        text = translationError,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
                 }
             }
+            Spacer(Modifier.height(14.dp))
         }
 
-        // Translated view card if Hindi or Gujarati selected
+        // Mandatory Clinical Disclaimer (restrained, crisp)
+        item {
+            ClinicalDisclaimerBanner()
+            Spacer(Modifier.height(16.dp))
+        }
+
+        // Optional Hindi / Gujarati Translated View
         if (selectedLanguage != AnswerLanguage.ENGLISH) {
             val translatedText = when (selectedLanguage) {
                 AnswerLanguage.HINDI -> record.translatedHindi
@@ -505,10 +550,10 @@ private fun AnswerSuccessBody(
             }
             if (!translatedText.isNullOrBlank()) {
                 item {
-                    CollapsibleClinicalCard(
-                        title = "${selectedLanguage.label} Translation (Citations Preserved)",
-                        icon = Icons.Rounded.Translate,
-                        accentContainer = true
+                    EditorialSection(
+                        title = "${selectedLanguage.label} Translation",
+                        kicker = "CITATIONS PRESERVED",
+                        showTopDivider = true
                     ) {
                         CitedText(
                             text = translatedText,
@@ -521,50 +566,47 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // Empty-Result Transparency Panel (§8)
+        // Empty-Result Transparency Block
         if (record.sources.isEmpty() && !record.analysis.isHarmfulRequest) {
             item {
-                Card(
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(16.dp)
                     ) {
                         Text(
-                            text = "Insufficient Evidence Found",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "INSUFFICIENT EVIDENCE FOUND",
+                            style = EditorialKickerStyle,
                             color = MaterialTheme.colorScheme.error
                         )
                         Text(
                             text = record.answer.bottomLine,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         if (record.analysis.searchQueries.isNotEmpty()) {
                             Text(
-                                text = "Generated PubMed / Europe PMC Queries (Transparency):",
+                                text = "Executed search queries",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             record.analysis.searchQueries.forEach { q ->
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = q,
-                                        style = MonoCitationStyle,
-                                        modifier = Modifier.padding(8.dp)
-                                    )
-                                }
+                                Text(
+                                    text = q,
+                                    style = MonoCitationStyle,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                         Text(
-                            text = "Tips: Use generic INN drug names (e.g., paracetamol, salbutamol), simplify abbreviations, or broaden the specialty filter to All Specialties.",
+                            text = "Tip: Use generic INN drug names (paracetamol, salbutamol) or switch specialty to All Specialties.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -573,32 +615,19 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 1. BOTTOM LINE CARD (§4.5)
+        // 1. BOTTOM LINE EDITORIAL CALLOUT (Primary Anchor)
         item {
-            CollapsibleClinicalCard(
-                title = "Bottom Line",
-                icon = Icons.Rounded.FactCheck,
-                accentContainer = true,
-                trailingBadge = { ConfidenceBadge(record.answer.confidence) }
-            ) {
-                CitedText(
-                    text = record.answer.bottomLine,
-                    sources = record.sources,
-                    onCitationClick = onOpenCitation,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
-                )
-                if (record.answer.confidenceReason.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Confidence basis: ${record.answer.confidenceReason}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            BottomLineCallout(
+                confidence = record.answer.confidence,
+                confidenceReason = record.answer.confidenceReason,
+                bottomLineText = record.answer.bottomLine,
+                sources = record.sources,
+                onCitationClick = onOpenCitation
+            )
+            Spacer(Modifier.height(18.dp))
         }
 
-        // Mode-Specific Structured Cards (Drug Info, Compare, Interactions)
+        // Mode-Specific Structured Sections (Drug, Compare, Interactions)
         record.answer.drugCard?.let { card ->
             item {
                 StructuredDrugCardView(
@@ -629,24 +658,22 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 2. KEY EVIDENCE POINTS (§4.5)
+        // 2. KEY EVIDENCE POINTS
         if (record.answer.keyPoints.isNotEmpty()) {
             item {
-                CollapsibleClinicalCard(
-                    title = "Key Evidence Points",
-                    icon = Icons.Rounded.CheckCircle
-                ) {
+                EditorialSection(title = "Key Points") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         record.answer.keyPoints.forEach { pt ->
                             Row(
                                 verticalAlignment = Alignment.Top,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = "•",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(end = 8.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 9.dp, end = 10.dp)
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
                                 )
                                 CitedText(
                                     text = pt.text,
@@ -662,29 +689,26 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 3. EVIDENCE SUMMARY (§4.5)
+        // 3. EVIDENCE SUMMARY
         if (record.answer.evidenceSummary.isNotBlank()) {
             item {
-                CollapsibleClinicalCard(
-                    title = "Evidence Summary",
-                    icon = Icons.Rounded.Science
-                ) {
+                EditorialSection(title = "Evidence Summary") {
                     CitedText(
                         text = record.answer.evidenceSummary,
                         sources = record.sources,
                         onCitationClick = onOpenCitation,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyLarge
                     )
                 }
             }
         }
 
-        // 4. INDIA CONTEXT (§4.5 — shown ONLY if retrieved & grounded)
+        // 4. INDIA CLINICAL CONTEXT (shown only when grounded)
         if (!record.answer.indiaContext.isNullOrBlank()) {
             item {
-                CollapsibleClinicalCard(
-                    title = "India Clinical Context & Guidelines",
-                    icon = Icons.Rounded.Public
+                EditorialSection(
+                    title = "India Context & Guidelines",
+                    kicker = "INDIA SPECIFIC"
                 ) {
                     CitedText(
                         text = record.answer.indiaContext,
@@ -696,13 +720,10 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 5. DOSING & SAFETY (§4.5 — shown ONLY if from label/guideline sources)
+        // 5. DOSING & SAFETY (shown only when sourced)
         if (!record.answer.dosingAndSafety.isNullOrBlank()) {
             item {
-                CollapsibleClinicalCard(
-                    title = "Dosing & Safety",
-                    icon = Icons.Rounded.HealthAndSafety
-                ) {
+                EditorialSection(title = "Dosing & Safety") {
                     CitedText(
                         text = record.answer.dosingAndSafety,
                         sources = record.sources,
@@ -713,47 +734,51 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 6. CONFLICTS & UNCERTAINTY (§4.5)
+        // 6. CONFLICTS & UNCERTAINTY
         if (record.answer.conflictsOrUncertainty.isNotBlank()) {
             item {
-                CollapsibleClinicalCard(
-                    title = "Conflicts, Uncertainty & Limitations",
-                    icon = Icons.Rounded.WarningAmber
-                ) {
+                EditorialSection(title = "Conflicts & Limitations") {
                     CitedText(
                         text = record.answer.conflictsOrUncertainty,
                         sources = record.sources,
                         onCitationClick = onOpenCitation,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
 
-        // 7. FOLLOW-UP QUESTIONS
+        // 7. FOLLOW-UP QUESTIONS (clean hairline-divided rows)
         if (record.answer.followUpQuestions.isNotEmpty()) {
             item {
-                CollapsibleClinicalCard(
-                    title = "Suggested Follow-up Questions",
-                    icon = Icons.Rounded.Forum
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                EditorialSection(title = "Follow-up Questions") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         record.answer.followUpQuestions.forEachIndexed { idx, fq ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            if (idx > 0) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(MaterialTheme.shapes.small)
                                     .clickable { onSubmitFollowUp(fq) }
+                                    .minimumInteractiveComponentSize()
+                                    .padding(vertical = 10.dp)
                                     .testTag("suggested_followup_$idx")
                             ) {
                                 Text(
                                     text = fq,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(12.dp)
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = "Ask follow-up",
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -762,28 +787,30 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 8. VERIFIED REFERENCES (Built strictly from fetched metadata!)
+        // 8. VERIFIED REFERENCES (Clean Swiss Bibliography)
         if (record.sources.isNotEmpty()) {
             item {
-                CollapsibleClinicalCard(
-                    title = "Verified References (${record.sources.size})",
-                    icon = Icons.Rounded.LibraryBooks
+                EditorialSection(
+                    title = "References (${record.sources.size})",
+                    kicker = "VERIFIED SOURCES"
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         record.sources.forEachIndexed { idx, src ->
-                            if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                            if (idx > 0) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                            }
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(6.dp))
                                     .clickable { onOpenCitation(src) }
                                     .padding(vertical = 4.dp)
                                     .testTag("reference_item_${src.displayIndex}")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
                                         text = "[${src.displayIndex}]",
@@ -799,14 +826,14 @@ private fun AnswerSuccessBody(
                                         Icon(
                                             Icons.AutoMirrored.Rounded.OpenInNew,
                                             contentDescription = "Open source ${src.displayIndex}",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(15.dp)
                                         )
                                     }
                                 }
                                 Text(
                                     text = src.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
@@ -815,7 +842,7 @@ private fun AnswerSuccessBody(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "${src.externalIdentifierLabel} · Tap to preview abstract",
+                                    text = src.externalIdentifierLabel,
                                     style = MonoCitationStyle,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -826,70 +853,11 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // Feedback & Error Reporting Row (No server storage)
-        if (!record.analysis.isHarmfulRequest) {
-            item {
-                Card(
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Helpful?",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            IconButton(
-                                onClick = { onVoteFeedback(FeedbackVote.UP) },
-                                modifier = Modifier.testTag("feedback_thumbs_up")
-                            ) {
-                                Icon(
-                                    Icons.Rounded.ThumbUp,
-                                    contentDescription = "Helpful",
-                                    tint = if (record.feedback == FeedbackVote.UP) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { onVoteFeedback(FeedbackVote.DOWN) },
-                                modifier = Modifier.testTag("feedback_thumbs_down")
-                            ) {
-                                Icon(
-                                    Icons.Rounded.ThumbDown,
-                                    contentDescription = "Not helpful",
-                                    tint = if (record.feedback == FeedbackVote.DOWN) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = onReportError,
-                            modifier = Modifier.testTag("report_error_button")
-                        ) {
-                            Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Report Error", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Transparent search queries footer for clinical auditability
+        // 9. RETRIEVAL TRANSPARENCY (Collapsed by default)
         if (record.analysis.searchQueries.isNotEmpty() && record.sources.isNotEmpty()) {
             item {
-                CollapsibleClinicalCard(
-                    title = "Retrieval Transparency (Search Queries & PICO)",
-                    icon = Icons.Rounded.MenuBook,
+                EditorialSection(
+                    title = "Retrieval Transparency (PICO & Queries)",
                     initiallyExpanded = false
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -901,33 +869,111 @@ private fun AnswerSuccessBody(
                         val pico = record.analysis.pico
                         if (pico.population.isNotBlank() || pico.intervention.isNotBlank()) {
                             Text(
-                                text = "PICO — P: ${pico.population.ifBlank { "—" }} | I: ${pico.intervention.ifBlank { "—" }} | C: ${pico.comparator.ifBlank { "—" }} | O: ${pico.outcome.ifBlank { "—" }}",
-                                style = MaterialTheme.typography.bodySmall
+                                text = "P: ${pico.population.ifBlank { "—" }} · I: ${pico.intervention.ifBlank { "—" }} · C: ${pico.comparator.ifBlank { "—" }} · O: ${pico.outcome.ifBlank { "—" }}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         record.analysis.searchQueries.forEach { q ->
-                            Text(text = "• $q", style = MonoCitationStyle)
+                            Text(
+                                text = q,
+                                style = MonoCitationStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
             }
         }
 
-        item { Spacer(Modifier.height(16.dp)) }
+        // 10. QUIET FEEDBACK & ERROR REPORT FOOTER
+        if (!record.analysis.isHarmfulRequest) {
+            item {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Helpful?",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        IconButton(
+                            onClick = { onVoteFeedback(FeedbackVote.UP) },
+                            modifier = Modifier.testTag("feedback_thumbs_up")
+                        ) {
+                            Icon(
+                                Icons.Rounded.ThumbUp,
+                                contentDescription = "Helpful",
+                                tint = if (record.feedback == FeedbackVote.UP) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { onVoteFeedback(FeedbackVote.DOWN) },
+                            modifier = Modifier.testTag("feedback_thumbs_down")
+                        ) {
+                            Icon(
+                                Icons.Rounded.ThumbDown,
+                                contentDescription = "Not helpful",
+                                tint = if (record.feedback == FeedbackVote.DOWN) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = onReportError,
+                        modifier = Modifier.testTag("report_error_button")
+                    ) {
+                        Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Report error", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(20.dp)) }
     }
 }
 
 @Composable
-private fun MetaPill(text: String) {
+private fun MinimalActionPill(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    tag: String
+) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(6.dp)
+        color = Color.Transparent,
+        shape = RoundedCornerShape(6.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .testTag(tag)
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
