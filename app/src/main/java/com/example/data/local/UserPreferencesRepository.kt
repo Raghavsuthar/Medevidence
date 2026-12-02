@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "evidence_india_prefs")
 
 data class UserPreferences(
-    val themePreference: ThemePreference = ThemePreference.SYSTEM,
+    val themePreference: ThemePreference = ThemePreference.LIGHT,
     val deepModeEnabled: Boolean = false,
     val defaultSpecialty: ClinicalSpecialty = ClinicalSpecialty.ALL
 )
@@ -29,8 +29,8 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
-        val themeName = prefs[Keys.THEME] ?: ThemePreference.SYSTEM.name
-        val theme = ThemePreference.entries.firstOrNull { it.name == themeName } ?: ThemePreference.SYSTEM
+        val themeName = prefs[Keys.THEME] ?: ThemePreference.LIGHT.name
+        val theme = ThemePreference.entries.firstOrNull { it.name == themeName } ?: ThemePreference.LIGHT
         val deepMode = prefs[Keys.DEEP_MODE] ?: false
         val specName = prefs[Keys.DEFAULT_SPECIALTY] ?: ClinicalSpecialty.ALL.name
         val spec = ClinicalSpecialty.entries.firstOrNull { it.name == specName } ?: ClinicalSpecialty.ALL
