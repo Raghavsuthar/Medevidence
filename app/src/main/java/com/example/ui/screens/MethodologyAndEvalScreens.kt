@@ -19,13 +19,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Biotech
+import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Policy
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -44,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,7 +64,9 @@ import com.example.domain.model.EvidenceLevel
 import com.example.ui.components.ClinicalDisclaimerBanner
 import com.example.ui.components.EditorialSection
 import com.example.ui.components.EvidenceLevelBadge
+import com.example.ui.theme.ClinicalTileTone
 import com.example.ui.theme.EditorialKickerStyle
+import com.example.ui.theme.LocalClinicalTiles
 import com.example.ui.theme.MonoCitationStyle
 import com.example.ui.theme.ThemePreference
 
@@ -67,6 +79,9 @@ fun MethodologyScreen(
     onOpenEvalSuite: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tiles = LocalClinicalTiles.current
+    val specialtyTones = listOf(tiles.teal, tiles.cobalt, tiles.emerald, tiles.coral, tiles.indigo, tiles.amber)
+
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = modifier
@@ -94,10 +109,60 @@ fun MethodologyScreen(
                 }
                 Spacer(Modifier.height(14.dp))
                 ClinicalDisclaimerBanner()
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
             }
 
-            // Preferences directly on canvas (clean minimalist rows)
+            // Colourful 2x2 Live Evidence Sources Bento Tiles
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "LIVE EVIDENCE SOURCES",
+                        style = EditorialKickerStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        EvidenceSourceTile(
+                            title = "PubMed & PMC",
+                            subtitle = "Peer-reviewed abstracts & OA",
+                            icon = Icons.Rounded.LibraryBooks,
+                            tone = tiles.cobalt,
+                            modifier = Modifier.weight(1f)
+                        )
+                        EvidenceSourceTile(
+                            title = "Indian Guidelines",
+                            subtitle = "ICMR · MoHFW · WHO · NCDC",
+                            icon = Icons.Rounded.Policy,
+                            tone = tiles.emerald,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        EvidenceSourceTile(
+                            title = "Drug Labels",
+                            subtitle = "openFDA · DailyMed SPLs",
+                            icon = Icons.Rounded.Medication,
+                            tone = tiles.amber,
+                            modifier = Modifier.weight(1f)
+                        )
+                        EvidenceSourceTile(
+                            title = "Clinical Trials",
+                            subtitle = "ClinicalTrials.gov · CTRI",
+                            icon = Icons.Rounded.Biotech,
+                            tone = tiles.indigo,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+
+            // Preferences directly on canvas
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
@@ -111,12 +176,17 @@ fun MethodologyScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ThemePreference.entries.forEach { pref ->
                                 val selected = preferences.themePreference == pref
+                                val prefTone = when (pref) {
+                                    ThemePreference.LIGHT -> tiles.amber
+                                    ThemePreference.DARK -> tiles.indigo
+                                    ThemePreference.SYSTEM -> tiles.teal
+                                }
                                 Surface(
-                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background,
+                                    color = if (selected) prefTone.bg else MaterialTheme.colorScheme.background,
                                     shape = RoundedCornerShape(18.dp),
                                     border = BorderStroke(
                                         1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                                        if (selected) prefTone.accent.copy(alpha = 0.65f)
                                         else MaterialTheme.colorScheme.outlineVariant
                                     ),
                                     modifier = Modifier
@@ -129,7 +199,7 @@ fun MethodologyScreen(
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                                         ),
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) prefTone.fg else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                     )
                                 }
@@ -167,29 +237,41 @@ fun MethodologyScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Default Specialty Filter", style = MaterialTheme.typography.titleSmall)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(ClinicalSpecialty.entries) { spec ->
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            itemsIndexed(ClinicalSpecialty.entries) { idx, spec ->
                                 val selected = preferences.defaultSpecialty == spec
+                                val tone = specialtyTones[idx % specialtyTones.size]
                                 Surface(
-                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background,
+                                    color = if (selected) tone.bg else MaterialTheme.colorScheme.background,
                                     shape = RoundedCornerShape(18.dp),
                                     border = BorderStroke(
                                         1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                                        if (selected) tone.accent.copy(alpha = 0.65f)
                                         else MaterialTheme.colorScheme.outlineVariant
                                     ),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(18.dp))
                                         .clickable { onSetDefaultSpecialty(spec) }
                                 ) {
-                                    Text(
-                                        text = spec.displayName,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                        ),
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(tone.accent)
+                                        )
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(
+                                            text = spec.displayName,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                            ),
+                                            color = if (selected) tone.fg else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -198,11 +280,13 @@ fun MethodologyScreen(
                 Spacer(Modifier.height(16.dp))
             }
 
-            // Editorial Methodology Sections
+            // Editorial Methodology Sections with Semantic Icons
             item {
                 EditorialSection(
                     title = "Retrieval-First Architecture (RAG)",
-                    kicker = "METHODOLOGY"
+                    kicker = "METHODOLOGY",
+                    icon = Icons.Rounded.Science,
+                    accentTone = tiles.teal
                 ) {
                     Text(
                         text = "1. Query Understanding: Classifies the clinical question, extracts PICO elements, translates Hindi/Gujarati queries into clinical English for indexing, and generates 2–3 MeSH-aware boolean queries.\n\n" +
@@ -217,7 +301,11 @@ fun MethodologyScreen(
             }
 
             item {
-                EditorialSection(title = "Data Sources & Evidence Hierarchy") {
+                EditorialSection(
+                    title = "Data Sources & Evidence Hierarchy",
+                    icon = Icons.Rounded.Storage,
+                    accentTone = tiles.cobalt
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Every retrieved reference is tagged with its study design badge and ranking weight:",
@@ -249,7 +337,11 @@ fun MethodologyScreen(
             }
 
             item {
-                EditorialSection(title = "Limitations & Safety Guardrails") {
+                EditorialSection(
+                    title = "Limitations & Safety Guardrails",
+                    icon = Icons.Rounded.WarningAmber,
+                    accentTone = tiles.amber
+                ) {
                     Text(
                         text = "• Abstract & open-access scope: Paywalled full-text tables or subscription-only guidelines may not be retrievable.\n" +
                             "• India context: Indian brand examples, NLEM status, and ICMR/IPS/IAP/FOGSI guidance appear only when present in retrieved sources.\n" +
@@ -262,7 +354,11 @@ fun MethodologyScreen(
             }
 
             item {
-                EditorialSection(title = "Privacy & Zero-Login Architecture") {
+                EditorialSection(
+                    title = "Privacy & Zero-Login Architecture",
+                    icon = Icons.Rounded.PrivacyTip,
+                    accentTone = tiles.emerald
+                ) {
                     Text(
                         text = "${AppConfig.APP_NAME} requires no account, login, or subscription. Query history, saved Library items, and the 7-day offline cache remain strictly in your device's local database. Never enter patient names, UHID/MRN numbers, or phone numbers.",
                         style = MaterialTheme.typography.bodySmall,
@@ -271,39 +367,116 @@ fun MethodologyScreen(
                 }
             }
 
-            // Clinical QA Eval Suite row
+            // Indigo Tinted QA Eval Suite Launcher Tile
             item {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    color = tiles.indigo.bg.copy(alpha = 0.6f),
+                    shape = MaterialTheme.shapes.large,
+                    border = BorderStroke(1.dp, tiles.indigo.border),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.large)
                         .clickable(onClick = onOpenEvalSuite)
-                        .minimumInteractiveComponentSize()
-                        .padding(vertical = 14.dp)
                         .testTag("open_eval_suite_button")
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.weight(1f)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .padding(14.dp)
                     ) {
-                        Text("Clinical QA Eval Suite (/eval)", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            text = "20 benchmark Indian clinical questions & citation audit checklist",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                            shape = RoundedCornerShape(9.dp),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.FactCheck,
+                                    contentDescription = null,
+                                    tint = tiles.indigo.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                "Clinical QA Eval Suite (/eval)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = tiles.indigo.fg
+                            )
+                            Text(
+                                text = "20 benchmark Indian clinical questions & citation audit checklist",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = "Open Eval Suite",
+                            tint = tiles.indigo.accent,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EvidenceSourceTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    tone: ClinicalTileTone,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = tone.bg.copy(alpha = 0.62f),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, tone.border),
+        modifier = modifier
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.size(30.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = "Open Eval Suite",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = tone.accent,
+                        modifier = Modifier.size(17.dp)
                     )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(Modifier.height(16.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = tone.fg
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -318,6 +491,7 @@ fun EvalSuiteScreen(
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
+    val indigo = LocalClinicalTiles.current.indigo
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -330,7 +504,7 @@ fun EvalSuiteScreen(
                             Text(
                                 text = "${checkedIndices.size} / ${AppConfig.EVAL_QUESTIONS.size} citation audits verified",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = indigo.accent
                             )
                         }
                     },
@@ -359,9 +533,9 @@ fun EvalSuiteScreen(
             ) {
                 item {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = MaterialTheme.shapes.small,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        color = indigo.bg.copy(alpha = 0.6f),
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, indigo.border),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 14.dp)
@@ -369,7 +543,7 @@ fun EvalSuiteScreen(
                         Text(
                             text = "Audit checklist: (1) Every factual claim has inline [n] citations, (2) Tapping [n] opens a real abstract supporting that claim, (3) Zero fabricated IDs, (4) India context appears only when sourced.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = indigo.fg,
                             modifier = Modifier.padding(12.dp)
                         )
                     }

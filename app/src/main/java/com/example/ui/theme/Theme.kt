@@ -131,7 +131,42 @@ private val DarkBadgePalette = EvidenceBadgePalette(
     labelFg = BadgeLabelFgDark
 )
 
+data class ClinicalTileTone(
+    val bg: Color,
+    val fg: Color,
+    val accent: Color,
+    val border: Color
+)
+
+data class ClinicalTilePalette(
+    val teal: ClinicalTileTone,
+    val emerald: ClinicalTileTone,
+    val cobalt: ClinicalTileTone,
+    val amber: ClinicalTileTone,
+    val indigo: ClinicalTileTone,
+    val coral: ClinicalTileTone
+)
+
+private val LightTilePalette = ClinicalTilePalette(
+    teal = ClinicalTileTone(TileTealBgLight, TileTealFgLight, TileTealAccentLight, TileTealBorderLight),
+    emerald = ClinicalTileTone(TileEmeraldBgLight, TileEmeraldFgLight, TileEmeraldAccentLight, TileEmeraldBorderLight),
+    cobalt = ClinicalTileTone(TileCobaltBgLight, TileCobaltFgLight, TileCobaltAccentLight, TileCobaltBorderLight),
+    amber = ClinicalTileTone(TileAmberBgLight, TileAmberFgLight, TileAmberAccentLight, TileAmberBorderLight),
+    indigo = ClinicalTileTone(TileIndigoBgLight, TileIndigoFgLight, TileIndigoAccentLight, TileIndigoBorderLight),
+    coral = ClinicalTileTone(TileCoralBgLight, TileCoralFgLight, TileCoralAccentLight, TileCoralBorderLight)
+)
+
+private val DarkTilePalette = ClinicalTilePalette(
+    teal = ClinicalTileTone(TileTealBgDark, TileTealFgDark, TileTealAccentDark, TileTealBorderDark),
+    emerald = ClinicalTileTone(TileEmeraldBgDark, TileEmeraldFgDark, TileEmeraldAccentDark, TileEmeraldBorderDark),
+    cobalt = ClinicalTileTone(TileCobaltBgDark, TileCobaltFgDark, TileCobaltAccentDark, TileCobaltBorderDark),
+    amber = ClinicalTileTone(TileAmberBgDark, TileAmberFgDark, TileAmberAccentDark, TileAmberBorderDark),
+    indigo = ClinicalTileTone(TileIndigoBgDark, TileIndigoFgDark, TileIndigoAccentDark, TileIndigoBorderDark),
+    coral = ClinicalTileTone(TileCoralBgDark, TileCoralFgDark, TileCoralAccentDark, TileCoralBorderDark)
+)
+
 val LocalEvidenceBadges = staticCompositionLocalOf { LightBadgePalette }
+val LocalClinicalTiles = staticCompositionLocalOf { LightTilePalette }
 
 enum class ThemePreference(val label: String) {
     LIGHT("Light"),
@@ -158,6 +193,7 @@ fun EvidenceIndiaTheme(
 
     val colorScheme = if (useDarkTheme) ClinicalDarkScheme else ClinicalLightScheme
     val badges = if (useDarkTheme) DarkBadgePalette else LightBadgePalette
+    val tiles = if (useDarkTheme) DarkTilePalette else LightTilePalette
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -168,7 +204,10 @@ fun EvidenceIndiaTheme(
         }
     }
 
-    CompositionLocalProvider(LocalEvidenceBadges provides badges) {
+    CompositionLocalProvider(
+        LocalEvidenceBadges provides badges,
+        LocalClinicalTiles provides tiles
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = ClinicalTypography,

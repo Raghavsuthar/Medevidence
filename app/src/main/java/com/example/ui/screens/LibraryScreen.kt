@@ -1,13 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -46,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.ClinicalRecordEntity
 import com.example.domain.engine.CitationFormatter
+import com.example.ui.components.modeLabelTileTone
+import com.example.ui.theme.LocalClinicalTiles
 
 @Composable
 fun LibraryScreen(
@@ -56,6 +62,7 @@ fun LibraryScreen(
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tiles = LocalClinicalTiles.current
     var showSavedOnly by remember { mutableStateOf(false) }
     var confirmClearDialog by remember { mutableStateOf(false) }
     val activeList = if (showSavedOnly) savedItems else historyItems
@@ -68,6 +75,7 @@ fun LibraryScreen(
     ) {
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp)
@@ -102,22 +110,23 @@ fun LibraryScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
             }
 
-            // Minimal underline tab bar matching Home mode selector
+            // Crisp coloured segmented pills for History & Saved
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         MinimalUnderlineTab(
                             label = "History (${historyItems.size})",
                             selected = !showSavedOnly,
+                            accent = tiles.teal.accent,
                             onClick = { showSavedOnly = false },
                             tag = "library_tab_history"
                         )
                         MinimalUnderlineTab(
                             label = "Saved (${savedItems.size})",
                             selected = showSavedOnly,
+                            accent = tiles.indigo.accent,
                             onClick = { showSavedOnly = true },
                             tag = "library_tab_saved"
                         )
@@ -128,82 +137,135 @@ fun LibraryScreen(
 
             if (activeList.isEmpty()) {
                 item {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    val emptyTone = if (showSavedOnly) tiles.indigo else tiles.teal
+                    Surface(
+                        color = emptyTone.bg.copy(alpha = 0.42f),
+                        shape = MaterialTheme.shapes.large,
+                        border = BorderStroke(1.dp, emptyTone.border),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 56.dp)
+                            .padding(top = 12.dp)
                     ) {
-                        Icon(
-                            imageVector = if (showSavedOnly) Icons.Outlined.BookmarkBorder else Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Text(
-                            text = if (showSavedOnly) "No saved answers yet" else "No local search history yet",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = if (showSavedOnly) {
-                                "Tap the bookmark icon on any clinical answer to save it permanently on this device."
-                            } else {
-                                "Searches are cached locally for 7 days for instant offline recall. Nothing is logged on any server."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 36.dp)
+                        ) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (showSavedOnly) Icons.Outlined.BookmarkBorder else Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = emptyTone.accent,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (showSavedOnly) "No saved answers yet" else "No local search history yet",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = emptyTone.fg
+                            )
+                            Text(
+                                text = if (showSavedOnly) {
+                                    "Tap the bookmark icon on any clinical answer to save it permanently on this device."
+                                } else {
+                                    "Searches are cached locally for 7 days for instant offline recall. Nothing is logged on any server."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             } else {
                 items(activeList, key = { it.id }) { item ->
-                    Row(
-                        verticalAlignment = Alignment.Top,
+                    val tone = modeLabelTileTone(item.modeName)
+                    Surface(
+                        color = tone.bg.copy(alpha = 0.36f),
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, tone.border.copy(alpha = 0.75f)),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
                             .clickable { onOpenRecord(item.id) }
-                            .minimumInteractiveComponentSize()
-                            .padding(vertical = 13.dp)
                     ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.weight(1f)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
                         ) {
-                            Text(
-                                text = item.queryText,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                            Box(
+                                modifier = Modifier
+                                    .width(3.5.dp)
+                                    .fillMaxHeight()
+                                    .background(tone.accent)
                             )
-                            Text(
-                                text = item.bottomLinePreview,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "${item.modeName} · ${item.sourceCount} sources · ${CitationFormatter.formatDate(item.searchedAtEpochMs)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        IconButton(onClick = { onDeleteRecord(item.id) }) {
-                            Icon(
-                                Icons.Rounded.DeleteOutline,
-                                contentDescription = "Delete item",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                modifier = Modifier.size(19.dp)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
+                            ) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = item.queryText,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = item.bottomLinePreview,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Surface(
+                                            color = tone.bg,
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(
+                                                text = item.modeName,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = tone.fg,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "${item.sourceCount} sources · ${CitationFormatter.formatDate(item.searchedAtEpochMs)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { onDeleteRecord(item.id) }) {
+                                    Icon(
+                                        Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Delete item",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
                         }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
@@ -235,6 +297,7 @@ fun LibraryScreen(
 private fun MinimalUnderlineTab(
     label: String,
     selected: Boolean,
+    accent: Color,
     onClick: () -> Unit,
     tag: String
 ) {
@@ -252,14 +315,14 @@ private fun MinimalUnderlineTab(
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             ),
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(7.dp))
         Box(
             modifier = Modifier
                 .width(if (selected) 36.dp else 0.dp)
                 .height(2.dp)
-                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                .background(if (selected) accent else Color.Transparent)
         )
     }
 }

@@ -8,31 +8,40 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.LocalPharmacy
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MedicalInformation
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -67,7 +77,11 @@ import com.example.data.local.ClinicalRecordEntity
 import com.example.data.local.UserPreferences
 import com.example.domain.model.ClinicalSpecialty
 import com.example.domain.model.QueryMode
+import com.example.ui.components.modeLabelTileTone
+import com.example.ui.components.queryModeTileTone
+import com.example.ui.theme.ClinicalTileTone
 import com.example.ui.theme.EditorialKickerStyle
+import com.example.ui.theme.LocalClinicalTiles
 import com.example.ui.theme.ThemePreference
 import com.example.ui.viewmodel.EvidenceUiState
 import kotlinx.coroutines.delay
@@ -95,6 +109,17 @@ fun HomeScreen(
     onToggleDeepMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tiles = LocalClinicalTiles.current
+    val activeModeTone = queryModeTileTone(state.selectedMode)
+    val specialtyTones = listOf(
+        tiles.teal,
+        tiles.cobalt,
+        tiles.emerald,
+        tiles.coral,
+        tiles.indigo,
+        tiles.amber
+    )
+
     var rotatingPlaceholderIndex by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -116,7 +141,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .widthIn(max = 720.dp)
         ) {
-            // 1. Compact Minimal Top Bar
+            // 1. Compact Top Bar with Vibrant Clinical Mark & Mode Pill
             item {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -126,13 +151,22 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                        )
-                        Spacer(Modifier.width(9.dp))
+                        Surface(
+                            color = tiles.teal.bg,
+                            shape = RoundedCornerShape(9.dp),
+                            border = BorderStroke(1.dp, tiles.teal.border),
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MedicalInformation,
+                                    contentDescription = AppConfig.APP_NAME,
+                                    tint = tiles.teal.accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
                         Text(
                             text = AppConfig.APP_NAME,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -142,22 +176,12 @@ fun HomeScreen(
                         )
                     }
 
-                    // Discreet Flash / Deep Reasoning toggle pill
+                    // Indigo (Deep) / Teal (Flash) toggle pill
+                    val deepTone = if (preferences.deepModeEnabled) tiles.indigo else tiles.teal
                     Surface(
-                        color = if (preferences.deepModeEnabled) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
+                        color = deepTone.bg,
                         shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (preferences.deepModeEnabled) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                            }
-                        ),
+                        border = BorderStroke(1.dp, deepTone.border),
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .clickable(onClick = onToggleDeepMode)
@@ -170,22 +194,14 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = null,
-                                tint = if (preferences.deepModeEnabled) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                tint = deepTone.accent,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
                                 text = if (preferences.deepModeEnabled) "Deep" else "Flash",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (preferences.deepModeEnabled) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                                color = deepTone.fg
                             )
                         }
                     }
@@ -210,81 +226,44 @@ fun HomeScreen(
                 }
             }
 
-            // 2. Subtle Mode Bar + Hero Search Composer
+            // 2. Hero Search Composer (Tinted with Active Mode Accent)
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Clean underline-style mode tabs (quiet, non-competing)
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            items(QueryMode.entries) { mode ->
-                                val selected = state.selectedMode == mode
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .clickable { onSelectMode(mode) }
-                                        .minimumInteractiveComponentSize()
-                                        .padding(top = 6.dp)
-                                        .testTag("mode_chip_${mode.name.lowercase()}")
-                                ) {
-                                    Text(
-                                        text = mode.label,
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                        ),
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        }
-                                    )
-                                    Spacer(Modifier.height(7.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .width(if (selected) 28.dp else 0.dp)
-                                            .height(2.dp)
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
-                                            )
-                                    )
-                                }
-                            }
-                            item {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .clickable(onClick = onOpenCalculators)
-                                        .minimumInteractiveComponentSize()
-                                        .padding(top = 6.dp)
-                                        .testTag("mode_chip_calculators")
-                                ) {
-                                    Text(
-                                        text = "Calculators",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(Modifier.height(9.dp))
-                                }
-                            }
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-
-                    // Hero Clinical Search Composer
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = MaterialTheme.shapes.large,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(1.2.dp, activeModeTone.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.padding(14.dp)
                         ) {
+                            // Subtle active mode badge row inside composer
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    color = activeModeTone.bg,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = state.selectedMode.label.uppercase(),
+                                        style = EditorialKickerStyle,
+                                        color = activeModeTone.fg,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Text(
+                                    text = state.selectedMode.shortHint,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
                             when (state.selectedMode) {
                                 QueryMode.COMPARE -> {
                                     Row(
@@ -298,7 +277,7 @@ fun HomeScreen(
                                             placeholder = { Text("e.g. Lithium") },
                                             singleLine = true,
                                             shape = MaterialTheme.shapes.small,
-                                            colors = minimalistFieldColors(),
+                                            colors = minimalistFieldColors(activeModeTone.accent),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .testTag("compare_option_a_input")
@@ -310,7 +289,7 @@ fun HomeScreen(
                                             placeholder = { Text("e.g. Valproate") },
                                             singleLine = true,
                                             shape = MaterialTheme.shapes.small,
-                                            colors = minimalistFieldColors(),
+                                            colors = minimalistFieldColors(activeModeTone.accent),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .testTag("compare_option_b_input")
@@ -323,7 +302,7 @@ fun HomeScreen(
                                         placeholder = { Text("e.g. Bipolar I maintenance in young adults") },
                                         singleLine = true,
                                         shape = MaterialTheme.shapes.small,
-                                        colors = minimalistFieldColors(),
+                                        colors = minimalistFieldColors(activeModeTone.accent),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .testTag("clinical_search_input")
@@ -342,7 +321,7 @@ fun HomeScreen(
                                             placeholder = { Text("Add generic drug (e.g. Linezolid, Sertraline)") },
                                             singleLine = true,
                                             shape = MaterialTheme.shapes.small,
-                                            colors = minimalistFieldColors(),
+                                            colors = minimalistFieldColors(activeModeTone.accent),
                                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                             keyboardActions = KeyboardActions(onDone = { onAddInteractionDrug() }),
                                             modifier = Modifier
@@ -476,7 +455,68 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Secondary Specialty Focus Strip
+            // 3. Colourful 3x2 Clinical Modes Bento Tiles
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "CLINICAL WORKSPACE",
+                        style = EditorialKickerStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val modeTiles = listOf(
+                        Triple(QueryMode.ASK, Icons.Rounded.Search, tiles.teal),
+                        Triple(QueryMode.GUIDELINES, Icons.Rounded.Policy, tiles.emerald),
+                        Triple(QueryMode.DRUG_INFO, Icons.Rounded.Medication, tiles.cobalt),
+                        Triple(QueryMode.INTERACTIONS, Icons.Rounded.LocalPharmacy, tiles.amber),
+                        Triple(QueryMode.COMPARE, Icons.AutoMirrored.Rounded.CompareArrows, tiles.indigo)
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        modeTiles.take(3).forEach { (mode, icon, tone) ->
+                            ClinicalModeTile(
+                                label = mode.label,
+                                icon = icon,
+                                tone = tone,
+                                selected = state.selectedMode == mode,
+                                onClick = { onSelectMode(mode) },
+                                tag = "mode_chip_${mode.name.lowercase()}",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        modeTiles.drop(3).forEach { (mode, icon, tone) ->
+                            ClinicalModeTile(
+                                label = mode.label,
+                                icon = icon,
+                                tone = tone,
+                                selected = state.selectedMode == mode,
+                                onClick = { onSelectMode(mode) },
+                                tag = "mode_chip_${mode.name.lowercase()}",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        ClinicalModeTile(
+                            label = "Calculators",
+                            icon = Icons.Rounded.Calculate,
+                            tone = tiles.coral,
+                            selected = false,
+                            onClick = onOpenCalculators,
+                            tag = "mode_chip_calculators",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // 4. Specialty Focus Strip with Subtle Hue Dots
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -484,19 +524,16 @@ fun HomeScreen(
                         style = EditorialKickerStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(ClinicalSpecialty.entries) { spec ->
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        itemsIndexed(ClinicalSpecialty.entries) { idx, spec ->
                             val selected = state.selectedSpecialty == spec
+                            val dotTone = specialtyTones[idx % specialtyTones.size]
                             Surface(
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.background
-                                },
+                                color = if (selected) dotTone.bg else MaterialTheme.colorScheme.background,
                                 shape = RoundedCornerShape(18.dp),
                                 border = BorderStroke(
                                     1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                                    if (selected) dotTone.accent.copy(alpha = 0.65f)
                                     else MaterialTheme.colorScheme.outlineVariant
                                 ),
                                 modifier = Modifier
@@ -504,71 +541,118 @@ fun HomeScreen(
                                     .clickable { onSelectSpecialty(spec) }
                                     .testTag("specialty_chip_${spec.name.lowercase()}")
                             ) {
-                                Text(
-                                    text = spec.displayName,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                    ),
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(dotTone.accent)
+                                    )
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        text = spec.displayName,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                        ),
+                                        color = if (selected) dotTone.fg else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // 4. Clean Hairline-Separated Clinical Examples
+            // 5. Try a Clinical Question — Crisp Mode-Accented Tiles
             item {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(
                         text = "TRY A QUESTION",
                         style = EditorialKickerStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     AppConfig.EXAMPLE_QUESTIONS.take(5).forEachIndexed { idx, ex ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        val tone = queryModeTileTone(ex.mode)
+                        Surface(
+                            color = tone.bg.copy(alpha = 0.36f),
+                            shape = MaterialTheme.shapes.medium,
+                            border = BorderStroke(1.dp, tone.border.copy(alpha = 0.7f)),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.medium)
                                 .clickable { onRunExample(ex.question, ex.mode, ex.specialty) }
-                                .minimumInteractiveComponentSize()
-                                .padding(vertical = 12.dp)
                                 .testTag("example_question_$idx")
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ex.question,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.onSurface
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.5.dp)
+                                        .fillMaxHeight()
+                                        .background(tone.accent)
                                 )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = "${ex.mode.label} · ${ex.specialty.displayName}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = ex.question,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Surface(
+                                                color = tone.bg,
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = ex.mode.label,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = tone.fg,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = ex.specialty.displayName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = "Ask example",
+                                        tint = tone.accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = "Ask example",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier.size(16.dp)
-                            )
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
 
-            // 5. Lightweight Recent On-Device Searches
+            // 6. Lightweight Recent On-Device Searches with Mode Dot
             if (recentHistory.isNotEmpty()) {
                 item {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -580,6 +664,7 @@ fun HomeScreen(
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         recentHistory.take(4).forEach { item ->
+                            val tone = modeLabelTileTone(item.modeName)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -588,6 +673,13 @@ fun HomeScreen(
                                     .minimumInteractiveComponentSize()
                                     .padding(vertical = 11.dp)
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(tone.accent)
+                                )
+                                Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = item.queryText,
@@ -600,10 +692,10 @@ fun HomeScreen(
                                     Text(
                                         text = "${item.modeName} · ${item.sourceCount} verified sources",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = tone.fg
                                     )
                                 }
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(10.dp))
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                     contentDescription = "Open recent search",
@@ -617,7 +709,7 @@ fun HomeScreen(
                 }
             }
 
-            // 6. Quiet Clinical Footer
+            // 7. Quiet Clinical Footer
             item {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -642,9 +734,80 @@ fun HomeScreen(
 }
 
 @Composable
-private fun minimalistFieldColors() = OutlinedTextFieldDefaults.colors(
+private fun ClinicalModeTile(
+    label: String,
+    icon: ImageVector,
+    tone: ClinicalTileTone,
+    selected: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = if (selected) tone.bg else tone.bg.copy(alpha = 0.55f),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(
+            width = if (selected) 1.75.dp else 1.dp,
+            color = if (selected) tone.accent else tone.border
+        ),
+        modifier = modifier
+            .heightIn(min = 74.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .testTag(tag)
+    ) {
+        Column(
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(7.dp),
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = tone.accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(tone.accent)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                ),
+                color = tone.fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun minimalistFieldColors(accent: Color) = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = MaterialTheme.colorScheme.surface,
     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    focusedBorderColor = accent,
     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
 )

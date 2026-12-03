@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.LocalPharmacy
+import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,9 +47,10 @@ import com.example.domain.model.PipelineStage
 import com.example.domain.model.RetrievedSource
 import com.example.domain.model.StructuredDrugCard
 import com.example.ui.components.CitedText
+import com.example.ui.components.ClinicalTintedCallout
 import com.example.ui.components.EditorialSection
 import com.example.ui.theme.EditorialKickerStyle
-import com.example.ui.theme.LocalEvidenceBadges
+import com.example.ui.theme.LocalClinicalTiles
 
 @Composable
 fun PipelineLoadingView(
@@ -211,9 +215,12 @@ fun StructuredDrugCardView(
     sources: List<RetrievedSource>,
     onCitationClick: (RetrievedSource) -> Unit
 ) {
+    val cobalt = LocalClinicalTiles.current.cobalt
     EditorialSection(
         title = drugCard.drugName,
         kicker = "DRUG MONOGRAPH",
+        icon = Icons.Rounded.Medication,
+        accentTone = cobalt,
         initiallyExpanded = true
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -272,7 +279,7 @@ fun StructuredDrugCardView(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary
+                        color = cobalt.accent
                     )
                     CitedText(
                         text = value,
@@ -294,9 +301,12 @@ fun ComparisonTableView(
     sources: List<RetrievedSource>,
     onCitationClick: (RetrievedSource) -> Unit
 ) {
+    val indigo = LocalClinicalTiles.current.indigo
     EditorialSection(
         title = "$optionAName vs $optionBName",
         kicker = "SIDE-BY-SIDE COMPARISON",
+        icon = Icons.AutoMirrored.Rounded.CompareArrows,
+        accentTone = indigo,
         initiallyExpanded = true
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -304,20 +314,20 @@ fun ComparisonTableView(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(indigo.bg)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
             ) {
                 Text(
                     text = optionAName,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = indigo.fg,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = optionBName,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = indigo.fg,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -328,7 +338,7 @@ fun ComparisonTableView(
                     Text(
                         text = row.dimension.uppercase(),
                         style = EditorialKickerStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = indigo.accent
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -361,57 +371,60 @@ fun InteractionFindingsView(
     sources: List<RetrievedSource>,
     onCitationClick: (RetrievedSource) -> Unit
 ) {
-    val badges = LocalEvidenceBadges.current
+    val tiles = LocalClinicalTiles.current
     EditorialSection(
         title = "Interaction Matrix",
         kicker = "DRUG-DRUG INTERACTIONS",
+        icon = Icons.Rounded.LocalPharmacy,
+        accentTone = tiles.amber,
         initiallyExpanded = true
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            findings.forEachIndexed { idx, finding ->
-                if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-                val (bg, fg) = when (finding.severity.lowercase()) {
-                    "major" -> badges.preprintBg to badges.preprintFg
-                    "moderate" -> badges.obsBg to badges.obsFg
-                    "minor" -> badges.metaBg to badges.metaFg
-                    else -> badges.guidelineBg to badges.guidelineFg
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            findings.forEach { finding ->
+                val tone = when (finding.severity.lowercase()) {
+                    "major" -> tiles.coral
+                    "moderate" -> tiles.amber
+                    "minor" -> tiles.cobalt
+                    else -> tiles.emerald
                 }
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                ClinicalTintedCallout(tone = tone) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = finding.drugPair,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Surface(color = bg, shape = RoundedCornerShape(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(
-                                text = finding.severity.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = fg,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                text = finding.drugPair,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(color = tone.bg, shape = RoundedCornerShape(4.dp)) {
+                                Text(
+                                    text = finding.severity.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = tone.fg,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        CitedText(
+                            text = finding.summary,
+                            sources = sources,
+                            onCitationClick = onCitationClick,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (finding.management.isNotBlank()) {
+                            Text(
+                                text = "Management: ${finding.management}",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = tone.fg
                             )
                         }
-                    }
-                    CitedText(
-                        text = finding.summary,
-                        sources = sources,
-                        onCitationClick = onCitationClick,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    if (finding.management.isNotBlank()) {
-                        Text(
-                            text = "Management: ${finding.management}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.primary
-                        )
                     }
                 }
             }

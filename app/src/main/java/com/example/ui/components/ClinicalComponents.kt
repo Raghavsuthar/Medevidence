@@ -73,11 +73,38 @@ import com.example.config.AppConfig
 import com.example.domain.engine.CitationFormatter
 import com.example.domain.model.ConfidenceLevel
 import com.example.domain.model.EvidenceLevel
+import com.example.domain.model.QueryMode
 import com.example.domain.model.RetrievedSource
 import com.example.domain.model.SourceType
+import com.example.ui.theme.ClinicalTileTone
 import com.example.ui.theme.EditorialKickerStyle
+import com.example.ui.theme.LocalClinicalTiles
 import com.example.ui.theme.LocalEvidenceBadges
 import com.example.ui.theme.MonoCitationStyle
+
+@Composable
+fun queryModeTileTone(mode: QueryMode): ClinicalTileTone {
+    val tiles = LocalClinicalTiles.current
+    return when (mode) {
+        QueryMode.ASK -> tiles.teal
+        QueryMode.GUIDELINES -> tiles.emerald
+        QueryMode.DRUG_INFO -> tiles.cobalt
+        QueryMode.INTERACTIONS -> tiles.amber
+        QueryMode.COMPARE -> tiles.indigo
+    }
+}
+
+@Composable
+fun modeLabelTileTone(modeLabel: String): ClinicalTileTone {
+    val tiles = LocalClinicalTiles.current
+    return when {
+        modeLabel.contains("Guide", ignoreCase = true) -> tiles.emerald
+        modeLabel.contains("Drug", ignoreCase = true) -> tiles.cobalt
+        modeLabel.contains("Interact", ignoreCase = true) -> tiles.amber
+        modeLabel.contains("Compare", ignoreCase = true) -> tiles.indigo
+        else -> tiles.teal
+    }
+}
 
 @Composable
 fun EvidenceLevelBadge(
@@ -228,7 +255,7 @@ fun CitedText(
 
 /**
  * Editorial callout for the clinical Bottom Line: crisp left teal accent bar
- * over a whisper-soft cool-neutral container with confidence indicator.
+ * over a luminous mint-teal wash with confidence indicator.
  */
 @Composable
 fun BottomLineCallout(
@@ -239,10 +266,11 @@ fun BottomLineCallout(
     onCitationClick: (RetrievedSource) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val teal = LocalClinicalTiles.current.teal
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = teal.bg.copy(alpha = 0.72f),
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, teal.border),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -252,9 +280,9 @@ fun BottomLineCallout(
         ) {
             Box(
                 modifier = Modifier
-                    .width(3.5.dp)
+                    .width(4.dp)
                     .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.primary)
+                    .background(teal.accent)
             )
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -270,7 +298,7 @@ fun BottomLineCallout(
                     Text(
                         text = "BOTTOM LINE",
                         style = EditorialKickerStyle,
-                        color = MaterialTheme.colorScheme.primary
+                        color = teal.fg
                     )
                     ConfidenceBadge(confidence)
                 }
@@ -285,7 +313,7 @@ fun BottomLineCallout(
                     Text(
                         text = confidenceReason,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = teal.fg.copy(alpha = 0.82f)
                     )
                 }
             }
@@ -294,14 +322,54 @@ fun BottomLineCallout(
 }
 
 /**
+ * Softly tinted editorial callout block for high-signal clinical sections
+ * (e.g., India Clinical Context in emerald, Dosing & Safety in amber).
+ */
+@Composable
+fun ClinicalTintedCallout(
+    tone: ClinicalTileTone,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        color = tone.bg.copy(alpha = 0.58f),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, tone.border),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.5.dp)
+                    .fillMaxHeight()
+                    .background(tone.accent)
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+/**
  * Minimalist Swiss medical journal section separated by a crisp hairline divider.
- * Supports subtle tap-to-collapse without outer card chrome or box borders.
+ * Supports optional semantic colored icon badge and tap-to-collapse behavior.
  */
 @Composable
 fun EditorialSection(
     title: String,
     modifier: Modifier = Modifier,
     kicker: String? = null,
+    icon: ImageVector? = null,
+    accentTone: ClinicalTileTone? = null,
     initiallyExpanded: Boolean = true,
     showTopDivider: Boolean = true,
     trailingBadge: (@Composable () -> Unit)? = null,
@@ -324,12 +392,29 @@ fun EditorialSection(
                 .minimumInteractiveComponentSize()
                 .padding(vertical = 12.dp)
         ) {
+            if (icon != null && accentTone != null) {
+                Surface(
+                    color = accentTone.bg,
+                    shape = RoundedCornerShape(7.dp),
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accentTone.accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 if (!kicker.isNullOrBlank()) {
                     Text(
                         text = kicker.uppercase(),
                         style = EditorialKickerStyle,
-                        color = MaterialTheme.colorScheme.primary
+                        color = accentTone?.accent ?: MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.height(2.dp))
                 }

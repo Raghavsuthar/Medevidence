@@ -32,14 +32,23 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -80,10 +89,13 @@ import com.example.ui.components.BottomLineCallout
 import com.example.ui.components.CitationPreviewBottomSheet
 import com.example.ui.components.CitedText
 import com.example.ui.components.ClinicalDisclaimerBanner
+import com.example.ui.components.ClinicalTintedCallout
 import com.example.ui.components.EditorialSection
 import com.example.ui.components.EmergencyCrisisBanner
 import com.example.ui.components.EvidenceLevelBadge
+import com.example.ui.components.queryModeTileTone
 import com.example.ui.theme.EditorialKickerStyle
+import com.example.ui.theme.LocalClinicalTiles
 import com.example.ui.theme.MonoCitationStyle
 import com.example.ui.util.ClinicalExportHelper
 import com.example.ui.viewmodel.AnswerLanguage
@@ -115,15 +127,34 @@ fun AnswerScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Column {
+                val activeMode = successRecord?.mode ?: state.selectedMode
+                val modeTone = queryModeTileTone(activeMode)
                 TopAppBar(
                     title = {
-                        Text(
-                            text = "${successRecord?.mode?.label ?: state.selectedMode.label} · ${successRecord?.specialty?.displayName ?: state.selectedSpecialty.displayName}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                color = modeTone.bg,
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(1.dp, modeTone.border)
+                            ) {
+                                Text(
+                                    text = activeMode.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = modeTone.fg,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            Text(
+                                text = successRecord?.specialty?.displayName ?: state.selectedSpecialty.displayName,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     },
                     navigationIcon = {
                         IconButton(
@@ -359,6 +390,8 @@ private fun AnswerSuccessBody(
     onCallTeleManas: () -> Unit,
     onCallEmergency: () -> Unit
 ) {
+    val tiles = LocalClinicalTiles.current
+
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         modifier = Modifier
@@ -411,7 +444,6 @@ private fun AnswerSuccessBody(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Compact source retrieval summary (clean text, highlights issues only if present)
                 val activeStatuses = record.sourceStatuses.filter { it.outcome !is SourceOutcome.Skipped }
                 if (activeStatuses.isNotEmpty()) {
                     val okSummary = activeStatuses.mapNotNull { entry ->
@@ -452,16 +484,11 @@ private fun AnswerSuccessBody(
                             item {
                                 val selected = selectedLanguage == lang
                                 Surface(
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerLow
-                                    },
+                                    color = if (selected) tiles.indigo.bg else MaterialTheme.colorScheme.surfaceContainerLow,
                                     shape = RoundedCornerShape(6.dp),
                                     border = BorderStroke(
                                         1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                                        else MaterialTheme.colorScheme.outlineVariant
+                                        if (selected) tiles.indigo.border else MaterialTheme.colorScheme.outlineVariant
                                     ),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
@@ -473,11 +500,7 @@ private fun AnswerSuccessBody(
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                                         ),
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        color = if (selected) tiles.indigo.fg else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     )
                                 }
@@ -553,14 +576,18 @@ private fun AnswerSuccessBody(
                     EditorialSection(
                         title = "${selectedLanguage.label} Translation",
                         kicker = "CITATIONS PRESERVED",
+                        icon = Icons.Rounded.Translate,
+                        accentTone = tiles.indigo,
                         showTopDivider = true
                     ) {
-                        CitedText(
-                            text = translatedText,
-                            sources = record.sources,
-                            onCitationClick = onOpenCitation,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
+                        ClinicalTintedCallout(tone = tiles.indigo) {
+                            CitedText(
+                                text = translatedText,
+                                sources = record.sources,
+                                onCitationClick = onOpenCitation,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
                     }
                 }
             }
@@ -569,22 +596,15 @@ private fun AnswerSuccessBody(
         // Empty-Result Transparency Block
         if (record.sources.isEmpty() && !record.analysis.isHarmfulRequest) {
             item {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
+                ClinicalTintedCallout(
+                    tone = tiles.coral,
+                    modifier = Modifier.padding(bottom = 16.dp)
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(16.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "INSUFFICIENT EVIDENCE FOUND",
                             style = EditorialKickerStyle,
-                            color = MaterialTheme.colorScheme.error
+                            color = tiles.coral.fg
                         )
                         Text(
                             text = record.answer.bottomLine,
@@ -615,7 +635,7 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 1. BOTTOM LINE EDITORIAL CALLOUT (Primary Anchor)
+        // 1. BOTTOM LINE EDITORIAL CALLOUT (Primary Teal Anchor)
         item {
             BottomLineCallout(
                 confidence = record.answer.confidence,
@@ -658,10 +678,14 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 2. KEY EVIDENCE POINTS
+        // 2. KEY EVIDENCE POINTS (Cobalt accent)
         if (record.answer.keyPoints.isNotEmpty()) {
             item {
-                EditorialSection(title = "Key Points") {
+                EditorialSection(
+                    title = "Key Points",
+                    icon = Icons.Rounded.CheckCircle,
+                    accentTone = tiles.cobalt
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         record.answer.keyPoints.forEach { pt ->
                             Row(
@@ -671,9 +695,9 @@ private fun AnswerSuccessBody(
                                 Box(
                                     modifier = Modifier
                                         .padding(top = 9.dp, end = 10.dp)
-                                        .size(5.dp)
+                                        .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary)
+                                        .background(tiles.cobalt.accent)
                                 )
                                 CitedText(
                                     text = pt.text,
@@ -689,10 +713,14 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 3. EVIDENCE SUMMARY
+        // 3. EVIDENCE SUMMARY (Teal accent)
         if (record.answer.evidenceSummary.isNotBlank()) {
             item {
-                EditorialSection(title = "Evidence Summary") {
+                EditorialSection(
+                    title = "Evidence Summary",
+                    icon = Icons.Rounded.Science,
+                    accentTone = tiles.teal
+                ) {
                     CitedText(
                         text = record.answer.evidenceSummary,
                         sources = record.sources,
@@ -703,41 +731,56 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 4. INDIA CLINICAL CONTEXT (shown only when grounded)
+        // 4. INDIA CLINICAL CONTEXT (Emerald callout — shown only when grounded)
         if (!record.answer.indiaContext.isNullOrBlank()) {
             item {
                 EditorialSection(
                     title = "India Context & Guidelines",
-                    kicker = "INDIA SPECIFIC"
+                    kicker = "INDIA SPECIFIC",
+                    icon = Icons.Rounded.Public,
+                    accentTone = tiles.emerald
                 ) {
-                    CitedText(
-                        text = record.answer.indiaContext,
-                        sources = record.sources,
-                        onCitationClick = onOpenCitation,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    ClinicalTintedCallout(tone = tiles.emerald) {
+                        CitedText(
+                            text = record.answer.indiaContext,
+                            sources = record.sources,
+                            onCitationClick = onOpenCitation,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
         }
 
-        // 5. DOSING & SAFETY (shown only when sourced)
+        // 5. DOSING & SAFETY (Amber callout — shown only when sourced)
         if (!record.answer.dosingAndSafety.isNullOrBlank()) {
             item {
-                EditorialSection(title = "Dosing & Safety") {
-                    CitedText(
-                        text = record.answer.dosingAndSafety,
-                        sources = record.sources,
-                        onCitationClick = onOpenCitation,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                EditorialSection(
+                    title = "Dosing & Safety",
+                    kicker = "CLINICAL CAUTION",
+                    icon = Icons.Rounded.HealthAndSafety,
+                    accentTone = tiles.amber
+                ) {
+                    ClinicalTintedCallout(tone = tiles.amber) {
+                        CitedText(
+                            text = record.answer.dosingAndSafety,
+                            sources = record.sources,
+                            onCitationClick = onOpenCitation,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
         }
 
-        // 6. CONFLICTS & UNCERTAINTY
+        // 6. CONFLICTS & UNCERTAINTY (Coral accent)
         if (record.answer.conflictsOrUncertainty.isNotBlank()) {
             item {
-                EditorialSection(title = "Conflicts & Limitations") {
+                EditorialSection(
+                    title = "Conflicts & Limitations",
+                    icon = Icons.Rounded.WarningAmber,
+                    accentTone = tiles.coral
+                ) {
                     CitedText(
                         text = record.answer.conflictsOrUncertainty,
                         sources = record.sources,
@@ -749,37 +792,50 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 7. FOLLOW-UP QUESTIONS (clean hairline-divided rows)
+        // 7. FOLLOW-UP QUESTIONS (Indigo tinted tiles)
         if (record.answer.followUpQuestions.isNotEmpty()) {
             item {
-                EditorialSection(title = "Follow-up Questions") {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                EditorialSection(
+                    title = "Follow-up Questions",
+                    icon = Icons.Rounded.Forum,
+                    accentTone = tiles.indigo
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         record.answer.followUpQuestions.forEachIndexed { idx, fq ->
-                            if (idx > 0) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                            Surface(
+                                color = tiles.indigo.bg.copy(alpha = 0.45f),
+                                shape = MaterialTheme.shapes.small,
+                                border = BorderStroke(1.dp, tiles.indigo.border),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.small)
                                     .clickable { onSubmitFollowUp(fq) }
-                                    .minimumInteractiveComponentSize()
-                                    .padding(vertical = 10.dp)
                                     .testTag("suggested_followup_$idx")
                             ) {
-                                Text(
-                                    text = fq,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                    contentDescription = "Ask follow-up",
-                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = fq,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = tiles.indigo.fg,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = "Ask follow-up",
+                                        tint = tiles.indigo.accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -787,12 +843,14 @@ private fun AnswerSuccessBody(
             }
         }
 
-        // 8. VERIFIED REFERENCES (Clean Swiss Bibliography)
+        // 8. VERIFIED REFERENCES (Cobalt bibliography with numbered index chips)
         if (record.sources.isNotEmpty()) {
             item {
                 EditorialSection(
                     title = "References (${record.sources.size})",
-                    kicker = "VERIFIED SOURCES"
+                    kicker = "VERIFIED SOURCES",
+                    icon = Icons.Rounded.LibraryBooks,
+                    accentTone = tiles.cobalt
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         record.sources.forEachIndexed { idx, src ->
@@ -800,7 +858,7 @@ private fun AnswerSuccessBody(
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                             }
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(6.dp))
@@ -812,11 +870,18 @@ private fun AnswerSuccessBody(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = "[${src.displayIndex}]",
-                                        style = MonoCitationStyle.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                                    Surface(
+                                        color = tiles.cobalt.bg,
+                                        shape = RoundedCornerShape(5.dp),
+                                        border = BorderStroke(1.dp, tiles.cobalt.border)
+                                    ) {
+                                        Text(
+                                            text = "${src.displayIndex}",
+                                            style = MonoCitationStyle.copy(fontWeight = FontWeight.Bold),
+                                            color = tiles.cobalt.fg,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
                                     EvidenceLevelBadge(src.evidenceLevel)
                                     Spacer(Modifier.weight(1f))
                                     IconButton(
@@ -826,7 +891,7 @@ private fun AnswerSuccessBody(
                                         Icon(
                                             Icons.AutoMirrored.Rounded.OpenInNew,
                                             contentDescription = "Open source ${src.displayIndex}",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = tiles.cobalt.accent,
                                             modifier = Modifier.size(15.dp)
                                         )
                                     }
@@ -844,7 +909,7 @@ private fun AnswerSuccessBody(
                                 Text(
                                     text = src.externalIdentifierLabel,
                                     style = MonoCitationStyle,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = tiles.cobalt.accent
                                 )
                             }
                         }
@@ -858,6 +923,8 @@ private fun AnswerSuccessBody(
             item {
                 EditorialSection(
                     title = "Retrieval Transparency (PICO & Queries)",
+                    icon = Icons.Rounded.MenuBook,
+                    accentTone = tiles.teal,
                     initiallyExpanded = false
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

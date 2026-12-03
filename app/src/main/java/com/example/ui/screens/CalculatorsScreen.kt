@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,13 +23,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,7 +49,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,17 +57,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.calculators.CalculatorCategory
 import com.example.domain.calculators.CalculatorId
 import com.example.domain.calculators.CalculatorResult
 import com.example.domain.calculators.SeverityTone
+import com.example.ui.theme.ClinicalTileTone
 import com.example.ui.theme.EditorialKickerStyle
+import com.example.ui.theme.LocalClinicalTiles
 import com.example.ui.theme.LocalEvidenceBadges
 import com.example.ui.theme.MonoCitationStyle
 import com.example.ui.theme.MonoValueStyle
+
+@Composable
+private fun calculatorCategoryVisual(category: CalculatorCategory): Pair<ClinicalTileTone, ImageVector> {
+    val tiles = LocalClinicalTiles.current
+    return when (category) {
+        CalculatorCategory.ALL -> tiles.teal to Icons.Rounded.Calculate
+        CalculatorCategory.RENAL -> tiles.emerald to Icons.Rounded.WaterDrop
+        CalculatorCategory.CARDIO -> tiles.coral to Icons.Rounded.Favorite
+        CalculatorCategory.PULM_ICU -> tiles.amber to Icons.Rounded.MonitorHeart
+        CalculatorCategory.LIVER_GI -> tiles.indigo to Icons.Rounded.Science
+        CalculatorCategory.PAEDS_OB -> tiles.cobalt to Icons.Rounded.ChildCare
+        CalculatorCategory.ELECTROLYTES -> tiles.teal to Icons.Rounded.Calculate
+        CalculatorCategory.PSYCHIATRY -> tiles.indigo to Icons.Rounded.Psychology
+    }
+}
 
 @Composable
 fun CalculatorsHubScreen(
@@ -90,6 +116,7 @@ fun CalculatorsHubScreen(
             catOk && qOk
         }
     }
+    val rows = remember(filtered) { filtered.chunked(2) }
 
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -99,6 +126,7 @@ fun CalculatorsHubScreen(
     ) {
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp)
@@ -116,7 +144,6 @@ fun CalculatorsHubScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(Modifier.height(14.dp))
             }
 
             item {
@@ -157,23 +184,19 @@ fun CalculatorsHubScreen(
                         .fillMaxWidth()
                         .testTag("calculator_search_input")
                 )
-                Spacer(Modifier.height(12.dp))
             }
 
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     items(CalculatorCategory.entries) { category ->
                         val selected = selectedCategory == category
+                        val (tone, _) = calculatorCategoryVisual(category)
                         Surface(
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.background
-                            },
+                            color = if (selected) tone.bg else MaterialTheme.colorScheme.background,
                             shape = RoundedCornerShape(18.dp),
                             border = BorderStroke(
                                 1.dp,
-                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                                if (selected) tone.accent.copy(alpha = 0.65f)
                                 else MaterialTheme.colorScheme.outlineVariant
                             ),
                             modifier = Modifier
@@ -181,68 +204,125 @@ fun CalculatorsHubScreen(
                                 .clickable { selectedCategory = category }
                                 .testTag("calc_category_${category.name.lowercase()}")
                         ) {
-                            Text(
-                                text = category.label,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                ),
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(tone.accent)
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = category.label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
+                                    color = if (selected) tone.fg else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
-            items(filtered, key = { it.name }) { calc ->
+            // Colourful 2-column Bento Tile Grid
+            items(rows) { pair ->
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelectCalculator(calc) }
-                        .minimumInteractiveComponentSize()
-                        .padding(vertical = 13.dp)
-                        .testTag("calculator_card_${calc.name.lowercase()}")
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = calc.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = calc.shortDescription,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    pair.forEach { calc ->
+                        val (tone, icon) = calculatorCategoryVisual(calc.category)
+                        CalculatorBentoTile(
+                            calc = calc,
+                            tone = tone,
+                            icon = icon,
+                            onClick = { onSelectCalculator(calc) },
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = calc.category.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = "Open ${calc.title}",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                        modifier = Modifier.size(16.dp)
-                    )
+                    if (pair.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
-            item { Spacer(Modifier.height(16.dp)) }
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun CalculatorBentoTile(
+    calc: CalculatorId,
+    tone: ClinicalTileTone,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = tone.bg.copy(alpha = 0.62f),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, tone.border),
+        modifier = modifier
+            .heightIn(min = 128.dp)
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClick = onClick)
+            .testTag("calculator_card_${calc.name.lowercase()}")
+    ) {
+        Column(
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = tone.accent,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = calc.category.label.uppercase(),
+                    style = EditorialKickerStyle.copy(fontWeight = FontWeight.SemiBold),
+                    color = tone.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = calc.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = tone.fg,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = calc.shortDescription,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -256,6 +336,7 @@ fun CalculatorDetailScreen(
     BackHandler(onBack = onBack)
 
     var result by remember(calculatorId) { mutableStateOf<CalculatorResult?>(null) }
+    val (catTone, _) = calculatorCategoryVisual(calculatorId.category)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -263,17 +344,25 @@ fun CalculatorDetailScreen(
             Column {
                 TopAppBar(
                     title = {
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 calculatorId.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                text = "${calculatorId.category.label} · Offline Deterministic",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Surface(
+                                color = catTone.bg,
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = "${calculatorId.category.label} · Offline Formula",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = catTone.fg,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
                         }
                     },
                     navigationIcon = {
@@ -305,18 +394,16 @@ fun CalculatorDetailScreen(
                     .fillMaxSize()
                     .widthIn(max = 680.dp)
             ) {
-                // Result Callout (pinned at top once valid)
                 result?.let { res ->
                     item { CalculatorResultCallout(result = res) }
                 }
 
-                // Clean borderless interactive form directly on canvas
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             text = "CLINICAL INPUTS",
                             style = EditorialKickerStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = catTone.accent
                         )
                         CalculatorFormHost(
                             calculatorId = calculatorId,
@@ -325,7 +412,6 @@ fun CalculatorDetailScreen(
                     }
                 }
 
-                // Editorial Formula & Primary Reference block
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -333,7 +419,7 @@ fun CalculatorDetailScreen(
                         Text(
                             text = "FORMULA",
                             style = EditorialKickerStyle,
-                            color = MaterialTheme.colorScheme.primary
+                            color = catTone.accent
                         )
                         Text(
                             text = calculatorId.formula,
@@ -369,9 +455,9 @@ private fun CalculatorResultCallout(result: CalculatorResult) {
         SeverityTone.HIGH_RISK -> badges.preprintBg to badges.preprintFg
     }
     Surface(
-        color = bg.copy(alpha = 0.65f),
+        color = bg.copy(alpha = 0.72f),
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, fg.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.28f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("calculator_result_card")
@@ -383,7 +469,7 @@ private fun CalculatorResultCallout(result: CalculatorResult) {
         ) {
             Box(
                 modifier = Modifier
-                    .width(3.5.dp)
+                    .width(4.dp)
                     .fillMaxHeight()
                     .background(fg)
             )
