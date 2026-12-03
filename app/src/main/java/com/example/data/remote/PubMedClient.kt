@@ -1,6 +1,5 @@
 package com.example.data.remote
 
-import android.util.Xml
 import com.example.config.AppConfig
 import com.example.domain.engine.SourceReranker
 import com.example.domain.model.RetrievedSource
@@ -11,8 +10,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import org.xmlpull.v1.XmlPullParser
+import org.w3c.dom.Element
+import org.xml.sax.InputSource
 import java.io.StringReader
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Real NCBI E-utilities client (esearch + efetch) querying PubMed abstracts
@@ -97,136 +98,110 @@ class PubMedClient(private val httpClient: OkHttpClient) {
 
     internal fun parsePubMedXml(xml: String): List<RetrievedSource> {
         val results = mutableListOf<RetrievedSource>()
-        val parser = Xml.newPullParser()
-        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-        parser.setInput(StringReader(xml))
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = false
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+        }
+        val doc = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
+        val articles = doc.getElementsByTagName("PubmedArticle")
 
-        var inArticle = false
-        var currentPmid = ""
-        var title = StringBuilder()
-        var journal = ""
-        var year: Int? = null
-        var doi: String? = null
-        val abstractParts = mutableListOf<String>()
-        val authors = mutableListOf<String>()
-        val pubTypes = mutableListOf<String>()
+        for (i in 0 until articles.length) {
+            val article = articles.item(i) as? Element ?: continue
+            val medline = article.getElementsByTagName("MedlineCitation").item(0) as? Element ?: article
+            val currentPmid = medline.firstDirectOrNestedText("PMID").trim()
+            val articleEl = medline.getElementsByTagName("Article").item(0) as? Element ?: article
 
-        var inAuthor = false
-        var lastName = ""
-        var initials = ""
-        var inPubDate = false
-        var inMedlineCitation = false
-        var currentTag = ""
-        var currentAbstractLabel: String? = null
-        var currentArticleIdType: String? = null
+            val cleanTitle = articleEl.firstDirectOrNestedText("ArticleTitle")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+            if (cleanTitle.isBlank() || currentPmid.isBlank()) continue
 
-        var eventType = parser.eventType
-        while (eventType != XmlPullParser.END_DOCUMENT) {
-            when (eventType) {
-                XmlPullParser.START_TAG -> {
-                    currentTag = parser.name
-                    when (currentTag) {
-                        "PubmedArticle" -> {
-                            inArticle = true
-                            currentPmid = ""
-                            title = StringBuilder()
-                            journal = ""
-                            year = null
-                            doi = null
-                            abstractParts.clear()
-                            authors.clear()
-                            pubTypes.clear()
-                        }
-                        "MedlineCitation" -> inMedlineCitation = true
-                        "PubDate" -> inPubDate = true
-                        "Author" -> {
-                            inAuthor = true
-                            lastName = ""
-                            initials = ""
-                        }
-                        "AbstractText" -> {
-                            currentAbstractLabel = parser.getAttributeValue(null, "Label")
-                        }
-                        "ArticleId" -> {
-                            currentArticleIdType = parser.getAttributeValue(null, "IdType")
-                        }
-                    }
-                }
-                XmlPullParser.TEXT -> {
-                    val text = parser.text?.trim().orEmpty()
-                    if (inArticle && text.isNotEmpty()) {
-                        when (currentTag) {
-                            "PMID" -> if (inMedlineCitation && currentPmid.isEmpty()) currentPmid = text
-                            "ArticleTitle" -> title.append(text).append(" ")
-                            "Title", "ISOAbbreviation" -> if (journal.isEmpty()) journal = text
-                            "Year" -> if (inPubDate && year == null) year = text.toIntOrNull()
-                            "MedlineDate" -> if (inPubDate && year == null) {
-                                year = Regex("""\b(19|20)\d{2}\b""").find(text)?.value?.toIntOrNull()
-                            }
-                            "AbstractText" -> {
-                                val prefix = currentAbstractLabel?.takeIf { it.isNotBlank() }?.let { "$it: " }.orEmpty()
-                                abstractParts.add("$prefix$text")
-                            }
-                            "LastName" -> if (inAuthor) lastName = text
-                            "Initials" -> if (inAuthor) initials = text
-                            "PublicationType" -> pubTypes.add(text)
-                            "ArticleId" -> if (currentArticleIdType == "doi" && doi == null) doi = text
-                        }
-                    }
-                }
-                XmlPullParser.END_TAG -> {
-                    when (parser.name) {
-                        "MedlineCitation" -> inMedlineCitation = false
-                        "PubDate" -> inPubDate = false
-                        "Author" -> {
-                            if (inAuthor && lastName.isNotBlank()) {
-                                val formatted = if (initials.isNotBlank()) "$lastName $initials" else lastName
-                                if (authors.size < 4) authors.add(formatted)
-                            }
-                            inAuthor = false
-                        }
-                        "AbstractText" -> currentAbstractLabel = null
-                        "ArticleId" -> currentArticleIdType = null
-                        "PubmedArticle" -> {
-                            val cleanTitle = title.toString().trim()
-                            val cleanAbstract = abstractParts.joinToString(" ").trim()
-                            if (cleanTitle.isNotBlank() && currentPmid.isNotBlank()) {
-                                val authorStr = when {
-                                    authors.isEmpty() -> "PubMed Authors"
-                                    authors.size >= 4 -> authors.take(3).joinToString(", ") + ", et al."
-                                    else -> authors.joinToString(", ")
-                                }
-                                val level = SourceReranker.inferEvidenceLevel(
-                                    publicationTypes = pubTypes,
-                                    title = cleanTitle,
-                                    sourceType = SourceType.PUBMED
-                                )
-                                results.add(
-                                    RetrievedSource(
-                                        id = "",
-                                        displayIndex = 0,
-                                        sourceType = SourceType.PUBMED,
-                                        title = cleanTitle,
-                                        authors = authorStr,
-                                        journal = journal.ifBlank { "PubMed Indexed Journal" },
-                                        year = year,
-                                        pmid = currentPmid,
-                                        doi = doi,
-                                        url = "https://pubmed.ncbi.nlm.nih.gov/$currentPmid/",
-                                        abstractText = cleanAbstract.ifBlank { cleanTitle },
-                                        evidenceLevel = level,
-                                        isPreprint = level.name == "PREPRINT"
-                                    )
-                                )
-                            }
-                            inArticle = false
-                        }
-                    }
-                    currentTag = ""
+            val journalEl = articleEl.getElementsByTagName("Journal").item(0) as? Element
+            val cleanJournal = journalEl?.let {
+                it.firstDirectOrNestedText("ISOAbbreviation")
+                    .ifBlank { it.firstDirectOrNestedText("Title") }
+            }.orEmpty().replace(Regex("""\s+"""), " ").trim()
+
+            val pubDateEl = journalEl?.getElementsByTagName("PubDate")?.item(0) as? Element
+            val year = pubDateEl?.let {
+                it.firstDirectOrNestedText("Year").trim().toIntOrNull()
+                    ?: Regex("""\b(19|20)\d{2}\b""").find(it.firstDirectOrNestedText("MedlineDate"))?.value?.toIntOrNull()
+            }
+
+            val abstractNodes = articleEl.getElementsByTagName("AbstractText")
+            val abstractParts = mutableListOf<String>()
+            for (j in 0 until abstractNodes.length) {
+                val ab = abstractNodes.item(j) as? Element ?: continue
+                val body = ab.textContent.orEmpty().replace(Regex("""\s+"""), " ").trim()
+                if (body.isNotBlank()) {
+                    val label = ab.getAttribute("Label").trim()
+                    abstractParts.add(if (label.isNotBlank()) "$label: $body" else body)
                 }
             }
-            eventType = parser.next()
+            val cleanAbstract = abstractParts.joinToString(" ").trim()
+
+            val authorNodes = articleEl.getElementsByTagName("Author")
+            val authors = mutableListOf<String>()
+            for (j in 0 until authorNodes.length) {
+                if (authors.size >= 4) break
+                val au = authorNodes.item(j) as? Element ?: continue
+                val ln = au.firstDirectOrNestedText("LastName").trim()
+                val ini = au.firstDirectOrNestedText("Initials").trim()
+                if (ln.isNotBlank()) {
+                    authors.add(if (ini.isNotBlank()) "$ln $ini" else ln)
+                }
+            }
+            val authorStr = when {
+                authors.isEmpty() -> "PubMed Authors"
+                authors.size >= 4 -> authors.take(3).joinToString(", ") + ", et al."
+                else -> authors.joinToString(", ")
+            }
+
+            val pubTypeNodes = articleEl.getElementsByTagName("PublicationType")
+            val pubTypes = (0 until pubTypeNodes.length).mapNotNull { j ->
+                pubTypeNodes.item(j)?.textContent?.trim()?.takeIf { it.isNotBlank() }
+            }
+
+            var doi: String? = null
+            val articleIds = article.getElementsByTagName("ArticleId")
+            for (j in 0 until articleIds.length) {
+                val idEl = articleIds.item(j) as? Element ?: continue
+                if (idEl.getAttribute("IdType") == "doi") {
+                    doi = idEl.textContent?.trim()?.takeIf { it.isNotBlank() }
+                    if (doi != null) break
+                }
+            }
+
+            val level = SourceReranker.inferEvidenceLevel(
+                publicationTypes = pubTypes,
+                title = cleanTitle,
+                sourceType = SourceType.PUBMED
+            )
+            results.add(
+                RetrievedSource(
+                    id = "",
+                    displayIndex = 0,
+                    sourceType = SourceType.PUBMED,
+                    title = cleanTitle,
+                    authors = authorStr,
+                    journal = cleanJournal.ifBlank { "PubMed Indexed Journal" },
+                    year = year,
+                    pmid = currentPmid,
+                    doi = doi,
+                    url = "https://pubmed.ncbi.nlm.nih.gov/$currentPmid/",
+                    abstractText = cleanAbstract.ifBlank { cleanTitle },
+                    evidenceLevel = level,
+                    isPreprint = level.name == "PREPRINT"
+                )
+            )
         }
         return results
+    }
+
+    private fun Element.firstDirectOrNestedText(tagName: String): String {
+        val list = getElementsByTagName(tagName)
+        return if (list.length > 0) list.item(0)?.textContent.orEmpty() else ""
     }
 }

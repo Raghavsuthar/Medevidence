@@ -139,7 +139,7 @@ fun CalculatorsHubScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "19 offline deterministic clinical formulas with primary references",
+                        text = "${CalculatorId.entries.size} offline deterministic clinical formulas with primary references",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -719,7 +719,7 @@ fun HomeScreen(
                         .padding(top = 4.dp, bottom = 8.dp)
                 ) {
                     Text(
-                        text = "PubMed · Europe PMC · ICMR · WHO · openFDA",
+                        text = "PubMed · Europe PMC · ClinicalTrials · openFDA · DailyMed · ICMR/WHO",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)

@@ -2,6 +2,7 @@ package com.example.data.local
 
 import com.example.domain.model.CitedPoint
 import com.example.domain.model.ClinicalAnswerRecord
+import com.example.domain.model.ClinicalQuizQuestion
 import com.example.domain.model.ClinicalSpecialty
 import com.example.domain.model.ComparisonRow
 import com.example.domain.model.ConfidenceLevel
@@ -17,6 +18,7 @@ import com.example.domain.model.SourceStatusEntry
 import com.example.domain.model.SourceType
 import com.example.domain.model.StructuredDrugCard
 import com.example.domain.model.SynthesizedAnswer
+import com.example.domain.model.ValidationCheckItem
 import com.example.domain.model.ValidationReport
 import org.json.JSONArray
 import org.json.JSONObject
@@ -123,6 +125,14 @@ object ClinicalRecordCodec {
             put("indiaContextSourceIds", JSONArray(ans.indiaContextSourceIds))
             put("dosingAndSafety", ans.dosingAndSafety ?: JSONObject.NULL)
             put("dosingAndSafetySourceIds", JSONArray(ans.dosingAndSafetySourceIds))
+            put("clinicalPearls", JSONArray().apply {
+                ans.clinicalPearls.forEach { cp ->
+                    put(JSONObject().apply {
+                        put("text", cp.text)
+                        put("sourceIds", JSONArray(cp.sourceIds))
+                    })
+                }
+            })
             put("conflictsOrUncertainty", ans.conflictsOrUncertainty)
             put("conflictsSourceIds", JSONArray(ans.conflictsSourceIds))
             put("confidence", ans.confidence.name)
@@ -171,6 +181,15 @@ object ClinicalRecordCodec {
                     put("sourceIds", JSONArray(dc.sourceIds))
                 })
             }
+            ans.quizQuestion?.let { q ->
+                put("quizQuestion", JSONObject().apply {
+                    put("question", q.question)
+                    put("options", JSONArray(q.options))
+                    put("correctOptionIndex", q.correctOptionIndex)
+                    put("explanation", q.explanation)
+                    put("sourceIds", JSONArray(q.sourceIds))
+                })
+            }
         })
 
         // Validation Report
@@ -181,6 +200,21 @@ object ClinicalRecordCodec {
             put("strippedClaims", vr.strippedClaims)
             put("retriedOnce", vr.retriedOnce)
             put("invalidSourceIdsFound", JSONArray(vr.invalidSourceIdsFound))
+            put("citationIntegrityPercent", vr.citationIntegrityPercent)
+            put("guidelineSourceCount", vr.guidelineSourceCount)
+            put("metaOrRctCount", vr.metaOrRctCount)
+            put("regulatoryLabelCount", vr.regulatoryLabelCount)
+            put("clinicalTrialCount", vr.clinicalTrialCount)
+            put("preprintCount", vr.preprintCount)
+            put("checks", JSONArray().apply {
+                vr.checks.forEach { c ->
+                    put(JSONObject().apply {
+                        put("label", c.label)
+                        put("passed", c.passed)
+                        put("detail", c.detail)
+                    })
+                }
+            })
         })
 
         return root.toString()
@@ -296,6 +330,27 @@ object ClinicalRecordCodec {
                 )
             }
 
+            val cpArr = ansObj.optJSONArray("clinicalPearls") ?: JSONArray()
+            val clinicalPearls = (0 until cpArr.length()).mapNotNull { i ->
+                val c = cpArr.optJSONObject(i) ?: return@mapNotNull null
+                CitedPoint(c.optString("text"), arrToStrings(c.optJSONArray("sourceIds")))
+            }
+
+            val qObj = ansObj.optJSONObject("quizQuestion")
+            val quizQuestion = qObj?.let { q ->
+                val opts = arrToStrings(q.optJSONArray("options"))
+                val qText = q.optString("question")
+                if (qText.isNotBlank() && opts.size >= 2) {
+                    ClinicalQuizQuestion(
+                        question = qText,
+                        options = opts,
+                        correctOptionIndex = q.optInt("correctOptionIndex", 0).coerceIn(0, opts.lastIndex),
+                        explanation = q.optString("explanation"),
+                        sourceIds = arrToStrings(q.optJSONArray("sourceIds"))
+                    )
+                } else null
+            }
+
             val answer = SynthesizedAnswer(
                 bottomLine = ansObj.optString("bottomLine"),
                 bottomLineSourceIds = arrToStrings(ansObj.optJSONArray("bottomLineSourceIds")),
@@ -306,6 +361,7 @@ object ClinicalRecordCodec {
                 indiaContextSourceIds = arrToStrings(ansObj.optJSONArray("indiaContextSourceIds")),
                 dosingAndSafety = ansObj.optStringOrNull("dosingAndSafety"),
                 dosingAndSafetySourceIds = arrToStrings(ansObj.optJSONArray("dosingAndSafetySourceIds")),
+                clinicalPearls = clinicalPearls,
                 conflictsOrUncertainty = ansObj.optString("conflictsOrUncertainty"),
                 conflictsSourceIds = arrToStrings(ansObj.optJSONArray("conflictsSourceIds")),
                 confidence = enumOrDefault(ansObj.optString("confidence"), ConfidenceLevel.MODERATE),
@@ -316,17 +372,39 @@ object ClinicalRecordCodec {
                 comparisonOptionAName = ansObj.optStringOrNull("comparisonOptionAName"),
                 comparisonOptionBName = ansObj.optStringOrNull("comparisonOptionBName"),
                 comparisonRows = compRows,
-                interactionFindings = interactions
+                interactionFindings = interactions,
+                quizQuestion = quizQuestion
             )
 
             val vrObj = root.optJSONObject("validationReport")
             val validationReport = if (vrObj != null) {
+                val total = vrObj.optInt("totalClaims")
+                val kept = vrObj.optInt("keptClaims")
+                val checksArr = vrObj.optJSONArray("checks") ?: JSONArray()
+                val checks = (0 until checksArr.length()).mapNotNull { i ->
+                    val ch = checksArr.optJSONObject(i) ?: return@mapNotNull null
+                    val lbl = ch.optString("label")
+                    if (lbl.isNotBlank()) {
+                        ValidationCheckItem(
+                            label = lbl,
+                            passed = ch.optBoolean("passed", false),
+                            detail = ch.optString("detail")
+                        )
+                    } else null
+                }
                 ValidationReport(
-                    totalClaims = vrObj.optInt("totalClaims"),
-                    keptClaims = vrObj.optInt("keptClaims"),
+                    totalClaims = total,
+                    keptClaims = kept,
                     strippedClaims = vrObj.optInt("strippedClaims"),
                     retriedOnce = vrObj.optBoolean("retriedOnce"),
-                    invalidSourceIdsFound = arrToStrings(vrObj.optJSONArray("invalidSourceIdsFound"))
+                    invalidSourceIdsFound = arrToStrings(vrObj.optJSONArray("invalidSourceIdsFound")),
+                    citationIntegrityPercent = vrObj.optInt("citationIntegrityPercent", if (total > 0) (kept * 100) / total else 100),
+                    guidelineSourceCount = vrObj.optInt("guidelineSourceCount", 0),
+                    metaOrRctCount = vrObj.optInt("metaOrRctCount", 0),
+                    regulatoryLabelCount = vrObj.optInt("regulatoryLabelCount", 0),
+                    clinicalTrialCount = vrObj.optInt("clinicalTrialCount", 0),
+                    preprintCount = vrObj.optInt("preprintCount", 0),
+                    checks = checks
                 )
             } else {
                 ValidationReport(0, 0, 0, false)

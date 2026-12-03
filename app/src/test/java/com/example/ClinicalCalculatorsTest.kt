@@ -154,5 +154,24 @@ class ClinicalCalculatorsTest {
         assertEquals("14", ClinicalCalculators.gad7(listOf(2, 2, 2, 2, 2, 2, 2)).primaryValue)
         assertEquals(SeverityTone.HIGH_RISK, ClinicalCalculators.auditC(2, 1, 0, isFemale = true).tone)
         assertEquals(SeverityTone.NORMAL, ClinicalCalculators.auditC(2, 1, 0, isFemale = false).tone)
+
+        // CIWA-Ar
+        val ciwaMod = ClinicalCalculators.ciwaAr(listOf(2, 2, 2, 2, 2, 0, 0, 0, 1, 0))
+        assertEquals("11", ciwaMod.primaryValue)
+        assertEquals(SeverityTone.CAUTION, ciwaMod.tone)
+
+        val ciwaSevere = ClinicalCalculators.ciwaAr(listOf(3, 4, 3, 3, 3, 1, 0, 0, 2, 1))
+        assertEquals("20", ciwaSevere.primaryValue)
+        assertEquals(SeverityTone.HIGH_RISK, ciwaSevere.tone)
+
+        // C-SSRS
+        val cssrsNeg = ClinicalCalculators.cSsrs(false, false, false, false, false, false, false)
+        assertEquals("No Risk Flag", cssrsNeg.primaryValue)
+        assertNull(cssrsNeg.safetyAlert)
+
+        val cssrsHigh = ClinicalCalculators.cSsrs(true, true, true, true, false, false, false)
+        assertEquals("High Risk", cssrsHigh.primaryValue)
+        assertEquals(SeverityTone.HIGH_RISK, cssrsHigh.tone)
+        assertNotNull(cssrsHigh.safetyAlert)
     }
 }

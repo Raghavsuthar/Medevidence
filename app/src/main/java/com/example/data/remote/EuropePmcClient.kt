@@ -21,15 +21,30 @@ class EuropePmcClient(private val httpClient: OkHttpClient) {
     suspend fun search(
         query: String,
         maxResults: Int = AppConfig.MAX_CANDIDATES_PER_SOURCE
-    ): List<RetrievedSource> = withContext(Dispatchers.IO) {
-        if (query.isBlank()) return@withContext emptyList()
+    ): List<RetrievedSource> = search(listOf(query), maxResults)
 
+    suspend fun search(
+        queries: List<String>,
+        maxResults: Int = AppConfig.MAX_CANDIDATES_PER_SOURCE
+    ): List<RetrievedSource> = withContext(Dispatchers.IO) {
+        val cleanQueries = queries.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (cleanQueries.isEmpty()) return@withContext emptyList()
+
+        val collected = mutableListOf<RetrievedSource>()
+        for (q in cleanQueries) {
+            val hits = runSingleSearch(q, maxResults)
+            collected.addAll(hits)
+            if (collected.size >= 4) break
+        }
+        collected.distinctBy { it.pmid ?: it.doi ?: it.url }.take(maxResults)
+    }
+
+    private fun runSingleSearch(query: String, maxResults: Int): List<RetrievedSource> {
         val url = "${AppConfig.EUROPE_PMC_BASE_URL}search".toHttpUrl().newBuilder()
             .addQueryParameter("query", "$query AND HAS_ABSTRACT:Y")
             .addQueryParameter("resultType", "core")
             .addQueryParameter("format", "json")
             .addQueryParameter("pageSize", maxResults.toString())
-            .addQueryParameter("sort", "CITED desc")
             .build()
 
         val request = Request.Builder()
@@ -37,14 +52,14 @@ class EuropePmcClient(private val httpClient: OkHttpClient) {
             .header("User-Agent", "${AppConfig.APP_NAME}/1.0")
             .build()
 
-        httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@withContext emptyList()
+        return httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use emptyList()
             val body = response.body?.string().orEmpty()
-            if (body.isBlank()) return@withContext emptyList()
+            if (body.isBlank()) return@use emptyList()
 
             val root = JSONObject(body)
             val items = root.optJSONObject("resultList")?.optJSONArray("result")
-                ?: return@withContext emptyList()
+                ?: return@use emptyList()
 
             val list = mutableListOf<RetrievedSource>()
             for (i in 0 until items.length()) {

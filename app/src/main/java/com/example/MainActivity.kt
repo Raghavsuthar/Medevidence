@@ -114,6 +114,7 @@ fun EvidenceIndiaRoot(
                         onToggleSave = viewModel::toggleBookmarkCurrent,
                         onVoteFeedback = viewModel::voteFeedback,
                         onSelectLanguage = viewModel::selectAnswerLanguage,
+                        onSelectQuizOption = viewModel::selectQuizOption,
                         onOpenCitation = viewModel::openCitationPreview,
                         onCloseCitation = viewModel::closeCitationPreview,
                         onShowMessage = viewModel::showSnackbar
@@ -272,6 +273,7 @@ fun EvidenceIndiaRoot(
                                     AppTab.LIBRARY -> LibraryScreen(
                                         savedItems = savedItems,
                                         historyItems = historyItems,
+                                        preferences = preferences,
                                         onOpenRecord = viewModel::openHistoryRecord,
                                         onDeleteRecord = viewModel::deleteHistoryItem,
                                         onClearAll = viewModel::clearAllLocalHistory

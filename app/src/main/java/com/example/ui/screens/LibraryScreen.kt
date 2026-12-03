@@ -49,14 +49,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.ClinicalRecordEntity
+import com.example.data.local.UserPreferences
 import com.example.domain.engine.CitationFormatter
 import com.example.ui.components.modeLabelTileTone
+import com.example.ui.theme.EditorialKickerStyle
 import com.example.ui.theme.LocalClinicalTiles
 
 @Composable
 fun LibraryScreen(
     savedItems: List<ClinicalRecordEntity>,
     historyItems: List<ClinicalRecordEntity>,
+    preferences: UserPreferences = UserPreferences(),
     onOpenRecord: (String) -> Unit,
     onDeleteRecord: (String) -> Unit,
     onClearAll: () -> Unit,
@@ -107,6 +110,38 @@ fun LibraryScreen(
                             modifier = Modifier.testTag("clear_all_history_button")
                         ) {
                             Text("Clear all", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+
+            // On-device Clinical Knowledge & CME Progress Strip
+            item {
+                val accuracy = if (preferences.quizzesAttempted > 0) {
+                    "${(preferences.quizzesCorrect * 100) / preferences.quizzesAttempted}%"
+                } else "—"
+                Surface(
+                    color = tiles.teal.bg.copy(alpha = 0.5f),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, tiles.teal.border),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "CLINICAL KNOWLEDGE PROGRESS",
+                                style = EditorialKickerStyle,
+                                color = tiles.teal.fg
+                            )
+                            Text(
+                                text = "${historyItems.size} searches · ${savedItems.size} saved · ${preferences.quizzesAttempted} CME checks ($accuracy accurate)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
                 }

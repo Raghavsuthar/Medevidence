@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Public
@@ -113,6 +114,7 @@ fun AnswerScreen(
     onToggleSave: () -> Unit,
     onVoteFeedback: (FeedbackVote) -> Unit,
     onSelectLanguage: (AnswerLanguage) -> Unit,
+    onSelectQuizOption: (String, Int, Int) -> Unit,
     onOpenCitation: (RetrievedSource) -> Unit,
     onCloseCitation: () -> Unit,
     onShowMessage: (String) -> Unit
@@ -328,7 +330,11 @@ fun AnswerScreen(
                         selectedLanguage = state.answerLanguage,
                         isTranslating = state.isTranslating,
                         translationError = state.translationError,
+                        selectedQuizOption = state.quizSelections[record.id],
                         onSelectLanguage = onSelectLanguage,
+                        onSelectQuizOption = { optIdx, correctIdx ->
+                            onSelectQuizOption(record.id, optIdx, correctIdx)
+                        },
                         onOpenCitation = onOpenCitation,
                         onCopyVancouver = {
                             val txt = CitationFormatter.formatPlainTextReport(record)
@@ -378,7 +384,9 @@ private fun AnswerSuccessBody(
     selectedLanguage: AnswerLanguage,
     isTranslating: Boolean,
     translationError: String?,
+    selectedQuizOption: Int?,
     onSelectLanguage: (AnswerLanguage) -> Unit,
+    onSelectQuizOption: (Int, Int) -> Unit,
     onOpenCitation: (RetrievedSource) -> Unit,
     onCopyVancouver: () -> Unit,
     onExportPdf: () -> Unit,
@@ -644,7 +652,18 @@ private fun AnswerSuccessBody(
                 sources = record.sources,
                 onCitationClick = onOpenCitation
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
+        }
+
+        // 1b. VALIDATION & EVIDENCE AUDIT (Complete citation & database verification)
+        if (!record.analysis.isHarmfulRequest && record.sources.isNotEmpty()) {
+            item {
+                ValidationAuditCard(
+                    report = record.validationReport,
+                    sourceStatuses = record.sourceStatuses,
+                    modelUsed = record.modelUsed
+                )
+            }
         }
 
         // Mode-Specific Structured Sections (Drug, Compare, Interactions)
@@ -770,6 +789,55 @@ private fun AnswerSuccessBody(
                         )
                     }
                 }
+            }
+        }
+
+        // 5b. CLINICAL PEARLS & PITFALLS (CME / Knowledge Building)
+        if (record.answer.clinicalPearls.isNotEmpty()) {
+            item {
+                EditorialSection(
+                    title = "Clinical Pearls & Pitfalls",
+                    kicker = "CLINICAL KNOWLEDGE",
+                    icon = Icons.Rounded.Lightbulb,
+                    accentTone = tiles.emerald
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        record.answer.clinicalPearls.forEach { pearl ->
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 9.dp, end = 10.dp)
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(tiles.emerald.accent)
+                                )
+                                CitedText(
+                                    text = pearl.text,
+                                    sources = record.sources,
+                                    onCitationClick = onOpenCitation,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5c. INTERACTIVE KNOWLEDGE CHECK (CME MCQ)
+        record.answer.quizQuestion?.let { quiz ->
+            item {
+                ClinicalKnowledgeQuizCard(
+                    quiz = quiz,
+                    selectedOption = selectedQuizOption,
+                    sources = record.sources,
+                    onSelectOption = { idx -> onSelectQuizOption(idx, quiz.correctOptionIndex) },
+                    onCitationClick = onOpenCitation
+                )
             }
         }
 

@@ -1,8 +1,8 @@
 package com.example.domain.model
 
 enum class QueryMode(val label: String, val shortHint: String) {
-    ASK("Ask", "Evidence-grounded clinical Q&A"),
-    GUIDELINES("Guidelines", "ICMR, MoHFW, WHO & specialty CPGs"),
+    ASK("Ask", "All-in-one: studies, guidelines, drug labels & CME"),
+    GUIDELINES("Guidelines", "ICMR, MoHFW, IPS, WHO & specialty CPGs"),
     DRUG_INFO("Drug Info", "Dosing, renal/hepatic, warnings, NLEM"),
     INTERACTIONS("Interactions", "Multi-drug severity & mechanism check"),
     COMPARE("Compare", "Side-by-side interventions & effect sizes")
@@ -160,6 +160,14 @@ data class InteractionFinding(
     val sourceIds: List<String> = emptyList()
 )
 
+data class ClinicalQuizQuestion(
+    val question: String,
+    val options: List<String>,
+    val correctOptionIndex: Int,
+    val explanation: String,
+    val sourceIds: List<String> = emptyList()
+)
+
 data class SynthesizedAnswer(
     val bottomLine: String,
     val bottomLineSourceIds: List<String>,
@@ -170,6 +178,7 @@ data class SynthesizedAnswer(
     val indiaContextSourceIds: List<String> = emptyList(),
     val dosingAndSafety: String? = null,
     val dosingAndSafetySourceIds: List<String> = emptyList(),
+    val clinicalPearls: List<CitedPoint> = emptyList(),
     val conflictsOrUncertainty: String = "",
     val conflictsSourceIds: List<String> = emptyList(),
     val confidence: ConfidenceLevel = ConfidenceLevel.MODERATE,
@@ -180,7 +189,14 @@ data class SynthesizedAnswer(
     val comparisonOptionAName: String? = null,
     val comparisonOptionBName: String? = null,
     val comparisonRows: List<ComparisonRow> = emptyList(),
-    val interactionFindings: List<InteractionFinding> = emptyList()
+    val interactionFindings: List<InteractionFinding> = emptyList(),
+    val quizQuestion: ClinicalQuizQuestion? = null
+)
+
+data class ValidationCheckItem(
+    val label: String,
+    val passed: Boolean,
+    val detail: String = ""
 )
 
 data class ValidationReport(
@@ -188,7 +204,14 @@ data class ValidationReport(
     val keptClaims: Int,
     val strippedClaims: Int,
     val retriedOnce: Boolean,
-    val invalidSourceIdsFound: List<String> = emptyList()
+    val invalidSourceIdsFound: List<String> = emptyList(),
+    val citationIntegrityPercent: Int = if (totalClaims > 0) ((keptClaims * 100) / totalClaims) else 100,
+    val guidelineSourceCount: Int = 0,
+    val metaOrRctCount: Int = 0,
+    val regulatoryLabelCount: Int = 0,
+    val clinicalTrialCount: Int = 0,
+    val preprintCount: Int = 0,
+    val checks: List<ValidationCheckItem> = emptyList()
 )
 
 data class ClinicalAnswerRecord(

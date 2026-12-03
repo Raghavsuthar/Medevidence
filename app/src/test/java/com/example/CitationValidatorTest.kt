@@ -3,10 +3,12 @@ package com.example
 import com.example.domain.engine.CitationFormatter
 import com.example.domain.engine.CitationValidator
 import com.example.domain.model.CitedPoint
+import com.example.domain.model.ClinicalQuizQuestion
 import com.example.domain.model.ConfidenceLevel
 import com.example.domain.model.EvidenceLevel
 import com.example.domain.model.RetrievedSource
 import com.example.domain.model.SourceType
+import com.example.domain.model.StructuredDrugCard
 import com.example.domain.model.SynthesizedAnswer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -121,5 +123,45 @@ class CitationValidatorTest {
         assertTrue(vancouver.startsWith("1. Geddes JR, Goodwin GM, et al."))
         assertTrue(vancouver.contains("PMID: 20004964"))
         assertTrue(vancouver.contains("doi:10.1016/S0140-6736(09)61828-6"))
+    }
+
+    @Test
+    fun validatorAuditsDrugCardPearlsQuizAndIntegrityScore() {
+        val raw = SynthesizedAnswer(
+            bottomLine = "Lithium is effective in bipolar maintenance [S1].",
+            bottomLineSourceIds = listOf("S1"),
+            keyPoints = listOf(
+                CitedPoint("BALANCE trial favored lithium [S1].", listOf("S1"))
+            ),
+            evidenceSummary = "RCT data [S1].",
+            evidenceSummarySourceIds = listOf("S1"),
+            clinicalPearls = listOf(
+                CitedPoint("Check baseline renal/thyroid function and serum levels [S2].", listOf("S2")),
+                CitedPoint("Uncited pearl should be stripped.", emptyList())
+            ),
+            drugCard = StructuredDrugCard(
+                drugName = "Lithium Carbonate",
+                indications = "Bipolar I maintenance [S1]",
+                adultDosing = "Titrate to serum level 0.6-0.8 mmol/L [S2]",
+                monitoring = "Serum lithium, eGFR, TSH [S99]",
+                sourceIds = listOf("S1", "S2")
+            ),
+            quizQuestion = ClinicalQuizQuestion(
+                question = "Which monitoring is required with maintenance lithium?",
+                options = listOf("Serum lithium & renal/thyroid panels", "Weekly troponin only", "No labs needed", "Visual fields monthly"),
+                correctOptionIndex = 0,
+                explanation = "IPS CPG recommends serum lithium monitoring [S2].",
+                sourceIds = listOf("S2")
+            )
+        )
+
+        val outcome = CitationValidator.validate(raw, sampleSources)
+        assertEquals(1, outcome.validatedAnswer.clinicalPearls.size)
+        assertTrue(outcome.validatedAnswer.clinicalPearls[0].text.contains("[2]"))
+        assertEquals("Serum lithium, eGFR, TSH", outcome.validatedAnswer.drugCard?.monitoring)
+        assertTrue(outcome.validatedAnswer.drugCard?.indications?.contains("[1]") == true)
+        assertTrue(outcome.validatedAnswer.quizQuestion?.explanation?.contains("[2]") == true)
+        assertEquals(66, outcome.report.citationIntegrityPercent)
+        assertTrue(outcome.report.checks.isNotEmpty())
     }
 }

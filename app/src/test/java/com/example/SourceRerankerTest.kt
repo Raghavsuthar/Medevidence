@@ -84,4 +84,60 @@ class SourceRerankerTest {
         assertTrue(refusal.isEmergencyOrCrisis)
         assertTrue(refusal.isHarmfulRefusal)
     }
+
+    @Test
+    fun deduplicationMergesRicherAbstractAndPreservesSourceDiversity() {
+        val analysis = QueryAnalysis(
+            questionType = "therapy",
+            englishQuery = "lithium bipolar maintenance monitoring",
+            pico = PicoElements(population = "bipolar", intervention = "lithium"),
+            needsIndiaContext = true,
+            drugNames = listOf("lithium")
+        )
+
+        val candidates = listOf(
+            RetrievedSource(
+                id = "", displayIndex = 0, sourceType = SourceType.PUBMED,
+                title = "Lithium maintenance study", authors = "A", journal = "Lancet",
+                year = 2023, pmid = "111", url = "https://pubmed.ncbi.nlm.nih.gov/111/",
+                abstractText = "Short abstract.", evidenceLevel = EvidenceLevel.RCT
+            ),
+            RetrievedSource(
+                id = "", displayIndex = 0, sourceType = SourceType.EUROPE_PMC,
+                title = "Lithium maintenance study", authors = "A", journal = "Lancet",
+                year = 2023, pmid = "111", doi = "10.1000/lit", url = "https://europepmc.org/111",
+                abstractText = "Much longer detailed abstract describing lithium serum monitoring, renal safety, and relapse prevention outcomes in bipolar I disorder.",
+                evidenceLevel = EvidenceLevel.RCT
+            ),
+            RetrievedSource(
+                id = "", displayIndex = 0, sourceType = SourceType.OPEN_FDA,
+                title = "FDA Prescribing Label: Lithium Carbonate", authors = "FDA", journal = "openFDA",
+                year = 2024, url = "https://dailymed.nlm.nih.gov/setid=1",
+                abstractText = "Lithium toxicity closely related to serum lithium concentrations.",
+                evidenceLevel = EvidenceLevel.LABEL_REGULATORY
+            ),
+            RetrievedSource(
+                id = "", displayIndex = 0, sourceType = SourceType.CLINICAL_TRIALS,
+                title = "Lithium vs Quetiapine Trial", authors = "NIMH", journal = "ClinicalTrials.gov",
+                year = 2024, nctId = "NCT01234567", url = "https://clinicaltrials.gov/study/NCT01234567",
+                abstractText = "Phase 3 randomized lithium bipolar maintenance trial.",
+                evidenceLevel = EvidenceLevel.CLINICAL_TRIAL
+            )
+        )
+
+        val ranked = SourceReranker.deduplicateAndRerank(
+            candidates = candidates,
+            analysis = analysis,
+            mode = QueryMode.ASK,
+            maxSources = 5,
+            currentYear = 2026
+        )
+
+        assertEquals(3, ranked.size)
+        val mergedStudy = ranked.first { it.pmid == "111" }
+        assertTrue(mergedStudy.abstractText.contains("Much longer detailed abstract"))
+        assertEquals("10.1000/lit", mergedStudy.doi)
+        assertTrue(ranked.any { it.sourceType == SourceType.OPEN_FDA })
+        assertTrue(ranked.any { it.sourceType == SourceType.CLINICAL_TRIALS })
+    }
 }

@@ -135,16 +135,22 @@ class ClinicalEvidenceRepository(
         // 3. Step 2: Parallel Retrieval across all free clinical sources (8s per-source timeout)
         onProgress(PipelineProgress(PipelineStage.RETRIEVING))
         val queriesForRetrieval = analysis.searchQueries.ifEmpty { listOf(analysis.englishQuery) }
+        val heuristicDrugs = GeminiClinicalEngine.extractKnownDrugs("$trimmedQuery ${analysis.englishQuery}")
+        val effectiveDrugNames = (analysis.drugNames + heuristicDrugs)
+            .map { it.trim() }
+            .filter { it.length >= 3 }
+            .distinct()
         val shouldFetchDrugLabels = mode == QueryMode.DRUG_INFO ||
             mode == QueryMode.INTERACTIONS ||
             analysis.questionType in setOf("drug-dosing", "interaction", "harm") ||
-            analysis.drugNames.isNotEmpty()
-        val shouldFetchIndiaGuidelines = analysis.needsIndiaContext || mode == QueryMode.GUIDELINES
+            effectiveDrugNames.isNotEmpty()
+        // Always check Indian & WHO guidelines in a single search
+        val shouldFetchIndiaGuidelines = true
 
         val retrievalBundle = fetchAllSourcesInParallel(
             queries = queriesForRetrieval,
             englishQuery = analysis.englishQuery,
-            drugNames = analysis.drugNames,
+            drugNames = effectiveDrugNames,
             specialty = specialty,
             fetchDrugLabels = shouldFetchDrugLabels,
             fetchIndiaGuidelines = shouldFetchIndiaGuidelines
@@ -206,7 +212,12 @@ class ClinicalEvidenceRepository(
 
         // 6. Step 6: Programmatic Validator pass + single retry if >35% stripped
         onProgress(PipelineProgress(PipelineStage.VALIDATING))
-        var validation = CitationValidator.validate(rawAnswer, rankedSources, alreadyRetried = false)
+        var validation = CitationValidator.validate(
+            raw = rawAnswer,
+            sources = rankedSources,
+            alreadyRetried = false,
+            sourceStatuses = retrievalBundle.statuses
+        )
         if (validation.shouldRetry) {
             Log.w(TAG, "Validator stripped ${validation.report.strippedClaims}/${validation.report.totalClaims} claims; retrying synthesis once.")
             onProgress(PipelineProgress(PipelineStage.SYNTHESIZING, "Re-verifying strict citation grounding…"))
@@ -224,7 +235,12 @@ class ClinicalEvidenceRepository(
             )
             rawAnswer = retryResult.first
             modelUsed = retryResult.second
-            validation = CitationValidator.validate(rawAnswer, rankedSources, alreadyRetried = true)
+            validation = CitationValidator.validate(
+                raw = rawAnswer,
+                sources = rankedSources,
+                alreadyRetried = true,
+                sourceStatuses = retrievalBundle.statuses
+            )
         }
 
         val finalRecord = ClinicalAnswerRecord(
@@ -267,6 +283,10 @@ class ClinicalEvidenceRepository(
             }
             if (!record.answer.dosingAndSafety.isNullOrBlank()) {
                 appendLine("\nDosing & Safety: ${record.answer.dosingAndSafety}")
+            }
+            if (record.answer.clinicalPearls.isNotEmpty()) {
+                appendLine("\nClinical Pearls:")
+                record.answer.clinicalPearls.forEach { appendLine("• ${it.text}") }
             }
         }
         val translated = aiEngine.translateClinicalSummary(englishText, targetLang)
@@ -345,7 +365,7 @@ class ClinicalEvidenceRepository(
         }
         val europePmcDeferred = async {
             timedSource(SourceType.EUROPE_PMC, AppConfig.SOURCE_TIMEOUT_MS) {
-                europePmcClient.search(primaryQuery)
+                europePmcClient.search(queries)
             }
         }
         val trialsDeferred = async {

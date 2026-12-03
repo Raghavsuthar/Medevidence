@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.ClinicalSpecialty
@@ -17,7 +18,9 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 data class UserPreferences(
     val themePreference: ThemePreference = ThemePreference.LIGHT,
     val deepModeEnabled: Boolean = false,
-    val defaultSpecialty: ClinicalSpecialty = ClinicalSpecialty.ALL
+    val defaultSpecialty: ClinicalSpecialty = ClinicalSpecialty.ALL,
+    val quizzesAttempted: Int = 0,
+    val quizzesCorrect: Int = 0
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -26,6 +29,8 @@ class UserPreferencesRepository(private val context: Context) {
         val THEME = stringPreferencesKey("theme_preference")
         val DEEP_MODE = booleanPreferencesKey("deep_mode_enabled")
         val DEFAULT_SPECIALTY = stringPreferencesKey("default_specialty")
+        val QUIZZES_ATTEMPTED = intPreferencesKey("quizzes_attempted")
+        val QUIZZES_CORRECT = intPreferencesKey("quizzes_correct")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -37,7 +42,9 @@ class UserPreferencesRepository(private val context: Context) {
         UserPreferences(
             themePreference = theme,
             deepModeEnabled = deepMode,
-            defaultSpecialty = spec
+            defaultSpecialty = spec,
+            quizzesAttempted = prefs[Keys.QUIZZES_ATTEMPTED] ?: 0,
+            quizzesCorrect = prefs[Keys.QUIZZES_CORRECT] ?: 0
         )
     }
 
@@ -51,5 +58,14 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setDefaultSpecialty(specialty: ClinicalSpecialty) {
         context.dataStore.edit { it[Keys.DEFAULT_SPECIALTY] = specialty.name }
+    }
+
+    suspend fun recordQuizAttempt(isCorrect: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.QUIZZES_ATTEMPTED] = (prefs[Keys.QUIZZES_ATTEMPTED] ?: 0) + 1
+            if (isCorrect) {
+                prefs[Keys.QUIZZES_CORRECT] = (prefs[Keys.QUIZZES_CORRECT] ?: 0) + 1
+            }
+        }
     }
 }

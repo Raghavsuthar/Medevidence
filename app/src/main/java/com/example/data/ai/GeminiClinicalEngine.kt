@@ -3,6 +3,7 @@ package com.example.data.ai
 import android.util.Log
 import com.example.config.AppConfig
 import com.example.domain.model.CitedPoint
+import com.example.domain.model.ClinicalQuizQuestion
 import com.example.domain.model.ClinicalSpecialty
 import com.example.domain.model.ComparisonRow
 import com.example.domain.model.ConfidenceLevel
@@ -90,71 +91,93 @@ class GeminiClinicalEngine {
         "india_context_source_ids" to Schema.array(items = Schema.string()),
         "dosing_and_safety" to Schema.string(description = "Dosing/safety ONLY from label or guideline sources; else empty"),
         "dosing_and_safety_source_ids" to Schema.array(items = Schema.string()),
+        "clinical_pearls" to Schema.array(
+            items = Schema.obj(
+                properties = mapOf(
+                    "text" to Schema.string(description = "High-yield clinical pearl or common pitfall with inline [1] citation"),
+                    "source_ids" to Schema.array(items = Schema.string())
+                )
+            ),
+            description = "2 to 3 high-yield CME clinical pearls or prescribing pitfalls"
+        ),
         "conflicts_or_uncertainty" to Schema.string(description = "Disagreements, preprint caveats, or quality limits"),
         "conflicts_source_ids" to Schema.array(items = Schema.string()),
         "confidence" to Schema.enumeration(values = listOf("High", "Moderate", "Low")),
         "confidence_reason" to Schema.string(description = "One-line confidence basis"),
-        "follow_up_questions" to Schema.array(items = Schema.string(), description = "3 clinical follow-up questions")
+        "follow_up_questions" to Schema.array(items = Schema.string(), description = "3 clinical follow-up questions"),
+        "quiz_question" to Schema.obj(
+            properties = mapOf(
+                "question" to Schema.string(description = "1 concise CME clinical recall question strictly grounded in sources"),
+                "options" to Schema.array(items = Schema.string(), description = "4 concise answer choices"),
+                "correct_option_index" to Schema.integer(description = "0-based index of correct choice (0..3)"),
+                "explanation" to Schema.string(description = "1-2 sentence explanation with inline [1] citation"),
+                "source_ids" to Schema.array(items = Schema.string())
+            )
+        )
     )
 
-    // Compact mode-specific schemas keep constrained JSON decoding fast (<10s)
-    private val askSynthesisSchema = Schema.obj(properties = coreSynthesisProperties())
+    private val drugCardSchemaProp = "drug_card" to Schema.obj(
+        properties = mapOf(
+            "drug_name" to Schema.string(),
+            "drug_class" to Schema.string(),
+            "mechanism" to Schema.string(),
+            "indications" to Schema.string(),
+            "adult_dosing" to Schema.string(),
+            "paediatric_dosing" to Schema.string(),
+            "renal_adjustment" to Schema.string(),
+            "hepatic_adjustment" to Schema.string(),
+            "contraindications" to Schema.string(),
+            "key_interactions" to Schema.string(),
+            "pregnancy_lactation" to Schema.string(),
+            "monitoring" to Schema.string(),
+            "boxed_warnings" to Schema.string(),
+            "indian_brands_and_nlem" to Schema.string(),
+            "source_ids" to Schema.array(items = Schema.string())
+        )
+    )
 
-    private val drugSynthesisSchema = Schema.obj(
-        properties = coreSynthesisProperties() + mapOf(
-            "drug_card" to Schema.obj(
+    private val comparisonProps = mapOf(
+        "comparison_option_a" to Schema.string(),
+        "comparison_option_b" to Schema.string(),
+        "comparison_rows" to Schema.array(
+            items = Schema.obj(
                 properties = mapOf(
-                    "drug_name" to Schema.string(),
-                    "drug_class" to Schema.string(),
-                    "mechanism" to Schema.string(),
-                    "indications" to Schema.string(),
-                    "adult_dosing" to Schema.string(),
-                    "paediatric_dosing" to Schema.string(),
-                    "renal_adjustment" to Schema.string(),
-                    "hepatic_adjustment" to Schema.string(),
-                    "contraindications" to Schema.string(),
-                    "key_interactions" to Schema.string(),
-                    "pregnancy_lactation" to Schema.string(),
-                    "monitoring" to Schema.string(),
-                    "boxed_warnings" to Schema.string(),
-                    "indian_brands_and_nlem" to Schema.string(),
+                    "dimension" to Schema.string(),
+                    "option_a" to Schema.string(),
+                    "option_b" to Schema.string(),
                     "source_ids" to Schema.array(items = Schema.string())
                 )
             )
         )
     )
 
-    private val compareSynthesisSchema = Schema.obj(
-        properties = coreSynthesisProperties() + mapOf(
-            "comparison_option_a" to Schema.string(),
-            "comparison_option_b" to Schema.string(),
-            "comparison_rows" to Schema.array(
-                items = Schema.obj(
-                    properties = mapOf(
-                        "dimension" to Schema.string(),
-                        "option_a" to Schema.string(),
-                        "option_b" to Schema.string(),
-                        "source_ids" to Schema.array(items = Schema.string())
-                    )
-                )
+    private val interactionProp = "interaction_findings" to Schema.array(
+        items = Schema.obj(
+            properties = mapOf(
+                "drug_pair" to Schema.string(),
+                "severity" to Schema.enumeration(values = listOf("Major", "Moderate", "Minor", "None Found")),
+                "summary" to Schema.string(),
+                "management" to Schema.string(),
+                "source_ids" to Schema.array(items = Schema.string())
             )
         )
     )
 
+    // Unified single-search schema supports all structured evidence components in one pass
+    private val unifiedSynthesisSchema = Schema.obj(
+        properties = coreSynthesisProperties() + drugCardSchemaProp + comparisonProps + interactionProp
+    )
+
+    private val drugSynthesisSchema = Schema.obj(
+        properties = coreSynthesisProperties() + drugCardSchemaProp
+    )
+
+    private val compareSynthesisSchema = Schema.obj(
+        properties = coreSynthesisProperties() + comparisonProps
+    )
+
     private val interactionSynthesisSchema = Schema.obj(
-        properties = coreSynthesisProperties() + mapOf(
-            "interaction_findings" to Schema.array(
-                items = Schema.obj(
-                    properties = mapOf(
-                        "drug_pair" to Schema.string(),
-                        "severity" to Schema.enumeration(values = listOf("Major", "Moderate", "Minor", "None Found")),
-                        "summary" to Schema.string(),
-                        "management" to Schema.string(),
-                        "source_ids" to Schema.array(items = Schema.string())
-                    )
-                )
-            )
-        )
+        properties = coreSynthesisProperties() + interactionProp
     )
 
     // Ultra-fast Flash-Lite for query understanding & PICO planning (typically 1-2s)
@@ -163,7 +186,7 @@ class GeminiClinicalEngine {
             modelName = AppConfig.FAST_LITE_MODEL,
             generationConfig = generationConfig {
                 temperature = 0.1f
-                maxOutputTokens = 512
+                maxOutputTokens = 640
                 responseMimeType = "application/json"
                 responseSchema = queryUnderstandingSchema
             }
@@ -190,13 +213,13 @@ class GeminiClinicalEngine {
                     QueryMode.DRUG_INFO -> drugSynthesisSchema
                     QueryMode.COMPARE -> compareSynthesisSchema
                     QueryMode.INTERACTIONS -> interactionSynthesisSchema
-                    QueryMode.ASK, QueryMode.GUIDELINES -> askSynthesisSchema
+                    QueryMode.ASK, QueryMode.GUIDELINES -> unifiedSynthesisSchema
                 }
                 Firebase.ai.generativeModel(
                     modelName = modelName,
                     generationConfig = generationConfig {
                         temperature = 0.15f
-                        maxOutputTokens = 2048
+                        maxOutputTokens = 3584
                         responseMimeType = "application/json"
                         responseSchema = schema
                     }
@@ -298,8 +321,8 @@ class GeminiClinicalEngine {
             QueryMode.DRUG_INFO -> "MODE=DRUG_INFO: Populate drug_card strictly from retrieved labels/guidelines; leave unstated fields empty."
             QueryMode.COMPARE -> "MODE=COMPARE: Populate comparison_option_a, comparison_option_b, and 4-5 comparison_rows strictly from sources."
             QueryMode.INTERACTIONS -> "MODE=INTERACTIONS: Populate interaction_findings with severity, summary, and management strictly from sources."
-            QueryMode.GUIDELINES -> "MODE=GUIDELINES: Highlight issuing body, year, and recommendation strength from sources."
-            QueryMode.ASK -> "MODE=ASK: Concise, clinically actionable summary."
+            QueryMode.GUIDELINES -> "MODE=GUIDELINES: Highlight issuing body, year, and recommendation strength from sources. Populate drug_card if a primary drug is detailed in sources."
+            QueryMode.ASK -> "SINGLE-SEARCH COMPREHENSIVE MODE: Synthesize all relevant evidence in one view. Populate drug_card if a key drug's dosing/safety is in label/guideline sources (else drug_name=\"\"); populate comparison_rows if comparing 2 interventions (else []); populate interaction_findings if 2+ drugs or interaction risk is in sources (else [])."
         }
 
         val prompt = """
@@ -314,6 +337,7 @@ class GeminiClinicalEngine {
             6. Surface conflicts, small samples, or preprint caveats in conflicts_or_uncertainty.
             7. Populate india_context ONLY if sources mention India/ICMR/MoHFW/IPS/NTEP/WHO/NLEM; else "".
             8. Populate dosing_and_safety ONLY from label/guideline sources; else "".
+            9. Populate 2-3 high-yield clinical_pearls (bedside pearls or prescribing pitfalls) strictly cited to sources, and 1 CME quiz_question strictly answerable from the retrieved sources.
             $modeDirective
             ${if (strictRetryHint.isNotBlank()) "RETRY FIX: $strictRetryHint" else ""}
 
@@ -436,6 +460,20 @@ class GeminiClinicalEngine {
         throw lastError ?: IllegalStateException("AI request failed after retries.")
     }
 
+    companion object {
+        private val knownDrugRegex = Regex(
+            """\b([A-Za-z]{4,}(?:olol|pril|sartan|statin|mycin|cillin|cycline|prazole|tidine|dipine|gliptin|flozin|formin|zepine|zapine|peridone|piride|prazine|tryptiline|triptyline|oxetine|pram|zodone|azepam|zolam|barbital|phenidate)|lithium|valproate|divalproex|clozapine|olanzapine|risperidone|quetiapine|aripiprazole|haloperidol|amisulpride|lurasidone|cariprazine|sertraline|fluoxetine|escitalopram|paroxetine|fluvoxamine|venlafaxine|desvenlafaxine|duloxetine|mirtazapine|bupropion|lamotrigine|carbamazepine|oxcarbazepine|topiramate|gabapentin|pregabalin|donepezil|memantine|disulfiram|naltrexone|acamprosate|buprenorphine|methadone|methylphenidate|atomoxetine|zolpidem|linezolid|warfarin|aspirin|clopidogrel|rifampicin|isoniazid|dolutegravir|amiodarone|magnesium|tranexamic|dexamethasone|insulin|tenecteplase|alteplase|paracetamol|acetaminophen)\b""",
+            RegexOption.IGNORE_CASE
+        )
+
+        fun extractKnownDrugs(text: String): List<String> = knownDrugRegex
+            .findAll(text)
+            .map { it.value.lowercase() }
+            .distinct()
+            .take(5)
+            .toList()
+    }
+
     private fun buildFallbackAnalysis(
         rawQuery: String,
         mode: QueryMode,
@@ -448,12 +486,7 @@ class GeminiClinicalEngine {
             keywords.takeIf { it.isNotBlank() && it != cleaned }
         ).ifEmpty { listOf(rawQuery) }
 
-        val likelyDrugs = Regex("""\b([A-Za-z]{4,}(?:olol|pril|sartan|statin|mycin|cillin|cycline|prazole|tidine|dipine|gliptin|flozin|formin|lithium|valproate|linezolid|sertraline|warfarin|aspirin|clopidogrel|rifampicin|isoniazid|dolutegravir|clozapine|amiodarone|magnesium|tranexamic|dexamethasone|insulin|tenecteplase|alteplase))\b""", RegexOption.IGNORE_CASE)
-            .findAll(rawQuery)
-            .map { it.value.lowercase() }
-            .distinct()
-            .take(4)
-            .toList()
+        val likelyDrugs = extractKnownDrugs(rawQuery)
 
         return QueryAnalysis(
             questionType = when (mode) {
@@ -472,13 +505,31 @@ class GeminiClinicalEngine {
     }
 
     private fun parseSynthesizedAnswer(jsonText: String): SynthesizedAnswer {
-        val obj = JSONObject(jsonText)
+        val cleanedJson = jsonText.trim()
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        val obj = JSONObject(cleanedJson)
 
         val keyPointsArr = obj.optJSONArray("key_points")
         val keyPoints = buildList {
             if (keyPointsArr != null) {
                 for (i in 0 until keyPointsArr.length()) {
                     val item = keyPointsArr.optJSONObject(i) ?: continue
+                    val text = item.optString("text").trim()
+                    if (text.isNotBlank()) {
+                        add(CitedPoint(text = text, sourceIds = jsonArrayToList(item.optJSONArray("source_ids"))))
+                    }
+                }
+            }
+        }
+
+        val pearlsArr = obj.optJSONArray("clinical_pearls")
+        val clinicalPearls = buildList {
+            if (pearlsArr != null) {
+                for (i in 0 until pearlsArr.length()) {
+                    val item = pearlsArr.optJSONObject(i) ?: continue
                     val text = item.optString("text").trim()
                     if (text.isNotBlank()) {
                         add(CitedPoint(text = text, sourceIds = jsonArrayToList(item.optJSONArray("source_ids"))))
@@ -555,6 +606,21 @@ class GeminiClinicalEngine {
             }
         }
 
+        val quizObj = obj.optJSONObject("quiz_question")
+        val quizQuestion = quizObj?.let { q ->
+            val qText = q.optString("question").trim()
+            val opts = jsonArrayToList(q.optJSONArray("options"))
+            if (qText.isNotBlank() && opts.size >= 2) {
+                ClinicalQuizQuestion(
+                    question = qText,
+                    options = opts,
+                    correctOptionIndex = q.optInt("correct_option_index", 0).coerceIn(0, opts.lastIndex),
+                    explanation = q.optString("explanation").trim(),
+                    sourceIds = jsonArrayToList(q.optJSONArray("source_ids"))
+                )
+            } else null
+        }
+
         return SynthesizedAnswer(
             bottomLine = obj.optString("bottom_line").trim(),
             bottomLineSourceIds = jsonArrayToList(obj.optJSONArray("bottom_line_source_ids")),
@@ -565,6 +631,7 @@ class GeminiClinicalEngine {
             indiaContextSourceIds = jsonArrayToList(obj.optJSONArray("india_context_source_ids")),
             dosingAndSafety = obj.optString("dosing_and_safety").trim().takeIf { it.isNotBlank() },
             dosingAndSafetySourceIds = jsonArrayToList(obj.optJSONArray("dosing_and_safety_source_ids")),
+            clinicalPearls = clinicalPearls,
             conflictsOrUncertainty = obj.optString("conflicts_or_uncertainty").trim(),
             conflictsSourceIds = jsonArrayToList(obj.optJSONArray("conflicts_source_ids")),
             confidence = confidence,
@@ -575,7 +642,8 @@ class GeminiClinicalEngine {
             comparisonOptionAName = obj.optString("comparison_option_a").takeIf { it.isNotBlank() && it != "null" },
             comparisonOptionBName = obj.optString("comparison_option_b").takeIf { it.isNotBlank() && it != "null" },
             comparisonRows = compRows,
-            interactionFindings = interactions
+            interactionFindings = interactions,
+            quizQuestion = quizQuestion
         )
     }
 

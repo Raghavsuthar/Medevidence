@@ -70,30 +70,43 @@ object SourceReranker {
     ): List<RetrievedSource> {
         if (candidates.isEmpty()) return emptyList()
 
-        // 1. Deduplicate by DOI, PMID, NCT ID, or normalized title
-        val seenDoi = mutableSetOf<String>()
-        val seenPmid = mutableSetOf<String>()
-        val seenNct = mutableSetOf<String>()
-        val seenTitle = mutableSetOf<String>()
+        // 1. Deduplicate by DOI, PMID, NCT ID, or normalized title — merging/keeping richer abstract & metadata
         val deduped = mutableListOf<RetrievedSource>()
-
         for (item in candidates) {
             val doiKey = item.doi?.trim()?.lowercase(Locale.US)?.takeIf { it.isNotBlank() }
             val pmidKey = item.pmid?.trim()?.takeIf { it.isNotBlank() }
             val nctKey = item.nctId?.trim()?.uppercase(Locale.US)?.takeIf { it.isNotBlank() }
             val titleKey = normalizeTitle(item.title)
 
-            val isDuplicate = (doiKey != null && doiKey in seenDoi) ||
-                (pmidKey != null && pmidKey in seenPmid) ||
-                (nctKey != null && nctKey in seenNct) ||
-                (titleKey.length > 16 && titleKey in seenTitle)
+            val existingIdx = deduped.indexOfFirst { existing ->
+                (doiKey != null && existing.doi?.trim()?.lowercase(Locale.US) == doiKey) ||
+                    (pmidKey != null && existing.pmid?.trim() == pmidKey) ||
+                    (nctKey != null && existing.nctId?.trim()?.uppercase(Locale.US) == nctKey) ||
+                    (titleKey.length > 16 && normalizeTitle(existing.title) == titleKey)
+            }
 
-            if (!isDuplicate) {
-                doiKey?.let { seenDoi.add(it) }
-                pmidKey?.let { seenPmid.add(it) }
-                nctKey?.let { seenNct.add(it) }
-                if (titleKey.length > 16) seenTitle.add(titleKey)
+            if (existingIdx < 0) {
                 deduped.add(item)
+            } else {
+                val existing = deduped[existingIdx]
+                val mergedAbstract = if (item.abstractText.length > existing.abstractText.length) {
+                    item.abstractText
+                } else {
+                    existing.abstractText
+                }
+                val preferNew = item.abstractText.length > existing.abstractText.length + 80
+                val base = if (preferNew) item else existing
+                deduped[existingIdx] = base.copy(
+                    pmid = base.pmid ?: existing.pmid ?: item.pmid,
+                    doi = base.doi ?: existing.doi ?: item.doi,
+                    nctId = base.nctId ?: existing.nctId ?: item.nctId,
+                    abstractText = mergedAbstract,
+                    evidenceLevel = if (item.evidenceLevel.weight > existing.evidenceLevel.weight) {
+                        item.evidenceLevel
+                    } else {
+                        existing.evidenceLevel
+                    }
+                )
             }
         }
 
@@ -157,8 +170,34 @@ object SourceReranker {
             source.copy(relevanceScore = finalScore)
         }
 
-        // 4. Sort and assign deterministic IDs S1..SN
-        return scored
+        // 4. Select diverse evidence-base representation, sort by relevanceScore, and assign S1..SN
+        val sortedByScore = scored.sortedByDescending { it.relevanceScore }
+        val selected = mutableListOf<RetrievedSource>()
+        val selectedKeys = mutableSetOf<String>()
+
+        fun sourceIdentity(s: RetrievedSource): String =
+            s.pmid ?: s.doi ?: s.nctId ?: "${s.sourceType.name}|${s.url}|${s.title}"
+
+        fun pickTopWhere(limit: Int, predicate: (RetrievedSource) -> Boolean) {
+            var count = 0
+            for (src in sortedByScore) {
+                if (selected.size >= maxSources || count >= limit) break
+                val key = sourceIdentity(src)
+                if (key !in selectedKeys && predicate(src)) {
+                    selected.add(src)
+                    selectedKeys.add(key)
+                    count++
+                }
+            }
+        }
+
+        // Ensure single-search covers Guidelines, Regulatory Drug Labels, Clinical Trials, and Peer-Reviewed Literature
+        pickTopWhere(2) { it.sourceType == SourceType.INDIA_GUIDELINE }
+        pickTopWhere(2) { it.sourceType == SourceType.OPEN_FDA || it.sourceType == SourceType.DAILYMED }
+        pickTopWhere(2) { it.sourceType == SourceType.CLINICAL_TRIALS }
+        pickTopWhere(maxSources) { true }
+
+        return selected
             .sortedByDescending { it.relevanceScore }
             .take(maxSources)
             .mapIndexed { index, src ->

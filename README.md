@@ -12,21 +12,21 @@ Free-to-use, zero-login, retrieval-first clinical question-answering Android app
         ▼
 [ EvidenceViewModel (MVVM + StateFlow) ]
         │
-        ├── Deterministic Calculators (19 offline clinical formulas — zero LLM)
+        ├── Deterministic Calculators (21 offline clinical formulas — zero LLM, incl. PHQ-9, GAD-7, AUDIT-C, CIWA-Ar, C-SSRS)
         ├── Local Room SQLite Cache (7-day offline cache, History, Saved Library)
-        │   & DataStore Preferences (Theme, Deep Mode, Default Specialty)
-        └── ClinicalEvidenceRepository (RAG Pipeline)
+        │   & DataStore Preferences (Theme, Deep Mode, Default Specialty, CME Quiz Progress)
+        └── ClinicalEvidenceRepository (Unified Single-Search RAG Pipeline)
                 ├── 0. Local SafetyGuardrails (Tele-MANAS 14416 / Harmful refusal)
                 ├── 1. Gemini Query Understanding (Firebase AI Logic, JSON Schema)
                 ├── 2. Parallel Retrieval (8s timeout/source, partial results ok):
                 │       • PubMed (NCBI E-utilities esearch + efetch XML)
                 │       • Europe PMC REST API (abstracts + preprint flags)
                 │       • ClinicalTrials.gov API v2 (+ CTRI India link-out)
-                │       • openFDA Drug Labels & DailyMed SPL API
+                │       • openFDA Drug Labels & DailyMed SPL API (auto-triggered for detected drugs)
                 │       • WHO/ICMR/MoHFW/NCDC/IPS Guidelines (Google Search Grounding)
-                ├── 3. SourceReranker (DOI/PMID/NCT dedupe, evidence hierarchy, recency)
-                ├── 4. Grounded Synthesis (Firebase AI Logic, temp ≤ 0.2, strict JSON)
-                └── 5. CitationValidator (strips uncited/hallucinated claims, 1× retry)
+                ├── 3. SourceReranker (DOI/PMID/NCT dedupe, evidence hierarchy, source diversity)
+                ├── 4. Unified Grounded Synthesis (Drug Card, Comparison, Interactions, Pearls, CME Quiz)
+                └── 5. CitationValidator (strips uncited claims, audits integrity %, 1× retry)
 ```
 
 ## Configuration & Environment
@@ -45,7 +45,7 @@ Free-to-use, zero-login, retrieval-first clinical question-answering Android app
 
 ## Verification & Unit Tests
 
-Run local JVM unit tests for the programmatic citation validator, citation formatter, source reranker, safety guardrails, and all 19 clinical calculators:
+Run local JVM unit tests for the programmatic citation validator, citation formatter, source reranker, PubMed XML parser, drug label client, safety guardrails, and all 21 clinical calculators:
 
 ```bash
 gradle :app:testDebugUnitTest

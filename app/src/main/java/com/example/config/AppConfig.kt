@@ -48,13 +48,13 @@ object AppConfig {
     // Network & pipeline timeouts
     const val SOURCE_TIMEOUT_MS = 8_000L
     const val QUERY_AI_TIMEOUT_MS = 18_000L
-    const val SYNTHESIS_PRIMARY_TIMEOUT_MS = 35_000L
-    const val SYNTHESIS_FALLBACK_TIMEOUT_MS = 25_000L
+    const val SYNTHESIS_PRIMARY_TIMEOUT_MS = 38_000L
+    const val SYNTHESIS_FALLBACK_TIMEOUT_MS = 28_000L
     const val AI_TIMEOUT_MS = 45_000L
     const val CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L // 7 days
     const val MIN_SESSION_THROTTLE_MS = 600L
-    const val MAX_CANDIDATES_PER_SOURCE = 8
-    const val FINAL_SOURCES_MAX = 10
+    const val MAX_CANDIDATES_PER_SOURCE = 10
+    const val FINAL_SOURCES_MAX = 14
 
     // Disclaimers & Safety constants
     const val CLINICAL_DISCLAIMER =

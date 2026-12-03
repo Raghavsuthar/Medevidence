@@ -3,6 +3,8 @@ package com.example.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,6 +65,8 @@ fun CalculatorFormHost(
         CalculatorId.PHQ_9 -> Phq9Form(onResultComputed)
         CalculatorId.GAD_7 -> Gad7Form(onResultComputed)
         CalculatorId.AUDIT_C -> AuditCForm(onResultComputed)
+        CalculatorId.CIWA_AR -> CiwaArForm(onResultComputed)
+        CalculatorId.C_SSRS -> CSsrsForm(onResultComputed)
     }
 }
 
@@ -591,6 +595,57 @@ private fun AuditCForm(onResult: (CalculatorResult?) -> Unit) {
 }
 
 @Composable
+private fun CiwaArForm(onResult: (CalculatorResult?) -> Unit) {
+    val items = listOf(
+        "1. Nausea and vomiting (0 none – 7 constant)" to 7,
+        "2. Tremor (0 none – 7 severe even with arms not extended)" to 7,
+        "3. Paroxysmal sweats (0 none – 7 drenching sweats)" to 7,
+        "4. Anxiety (0 none – 7 acute panic)" to 7,
+        "5. Agitation (0 normal – 7 paces/thrashes constantly)" to 7,
+        "6. Tactile disturbances (0 none – 7 continuous hallucinations)" to 7,
+        "7. Auditory disturbances (0 none – 7 continuous hallucinations)" to 7,
+        "8. Visual disturbances (0 none – 7 continuous hallucinations)" to 7,
+        "9. Headache / fullness in head (0 none – 7 extremely severe)" to 7,
+        "10. Orientation & clouding of sensorium (0 oriented – 4 disoriented)" to 4
+    )
+    val scores = remember { mutableStateListOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0) }
+    LaunchedEffect(scores.toList()) { onResult(ClinicalCalculators.ciwaAr(scores)) }
+
+    items.forEachIndexed { idx, (prompt, maxVal) ->
+        LikertRow(prompt, scores[idx], maxScore = maxVal) { scores[idx] = it }
+    }
+}
+
+@Composable
+private fun CSsrsForm(onResult: (CalculatorResult?) -> Unit) {
+    var q1 by remember { mutableStateOf(false) }
+    var q2 by remember { mutableStateOf(false) }
+    var q3 by remember { mutableStateOf(false) }
+    var q4 by remember { mutableStateOf(false) }
+    var q5 by remember { mutableStateOf(false) }
+    var q6Lifetime by remember { mutableStateOf(false) }
+    var q6Recent by remember { mutableStateOf(false) }
+
+    LaunchedEffect(q1, q2, q3, q4, q5, q6Lifetime, q6Recent) {
+        onResult(ClinicalCalculators.cSsrs(q1, q2, q3, q4, q5, q6Lifetime, q6Recent))
+    }
+
+    Text(
+        text = "Past 1 month ideation & lifetime/3-month suicidal behaviour triage:",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    CheckRow("1. Have you wished you were dead or wished you could go to sleep and not wake up?", q1, { q1 = it })
+    CheckRow("2. Have you actually had any thoughts of killing yourself?", q2, { q2 = it })
+    CheckRow("3. Have you been thinking about how you might do this?", q3, { q3 = it })
+    CheckRow("4. Have you had these thoughts and had some intention of acting on them?", q4, { q4 = it })
+    CheckRow("5. Have you started to work out or worked out the details of how to kill yourself and intend to carry out this plan?", q5, { q5 = it })
+    HorizontalDivider()
+    CheckRow("6a. Ever done anything, started to do anything, or prepared to do anything to end your life (Lifetime)?", q6Lifetime, { q6Lifetime = it })
+    CheckRow("6b. Did this suicidal behaviour occur in the past 3 months?", q6Recent, { q6Recent = it })
+}
+
+@Composable
 private fun ScoreSelector(
     title: String,
     options: List<Pair<Int, String>>,
@@ -610,6 +665,7 @@ private fun ScoreSelector(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LikertRow(
     prompt: String,
@@ -619,7 +675,10 @@ private fun LikertRow(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(prompt, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             for (v in 0..maxScore) {
                 FilterChip(
                     selected = selected == v,

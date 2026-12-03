@@ -13,6 +13,7 @@ import com.example.data.local.UserPreferencesRepository
 import com.example.data.remote.ClinicalTrialsClient
 import com.example.data.remote.DrugLabelClient
 import com.example.data.remote.EuropePmcClient
+import com.example.data.remote.HttpClientFactory
 import com.example.data.remote.IndiaGuidelineClient
 import com.example.data.remote.PubMedClient
 import com.example.data.repository.ClinicalEvidenceRepository
@@ -36,7 +37,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
-import java.util.concurrent.TimeUnit
 
 private const val TAG = "EvidenceViewModel"
 
@@ -80,19 +80,13 @@ data class EvidenceUiState(
     val translationError: String? = null,
     val previewSource: RetrievedSource? = null,
     val evalCheckedItems: Set<Int> = emptySet(),
+    val quizSelections: Map<String, Int> = emptyMap(),
     val snackbarMessage: String? = null
 )
 
 class EvidenceViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(6, TimeUnit.SECONDS)
-            .writeTimeout(6, TimeUnit.SECONDS)
-            .callTimeout(7, TimeUnit.SECONDS)
-            .build()
-    }
+    private val httpClient: OkHttpClient get() = HttpClientFactory.sharedClient
 
     private val database by lazy { EvidenceDatabase.getInstance(application) }
     private val prefsRepo by lazy { UserPreferencesRepository(application) }
@@ -275,6 +269,18 @@ class EvidenceViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             prefsRepo.setDefaultSpecialty(specialty)
             _uiState.update { it.copy(selectedSpecialty = specialty) }
+        }
+    }
+
+    fun selectQuizOption(recordId: String, optionIndex: Int, correctIndex: Int) {
+        val alreadyAnswered = _uiState.value.quizSelections.containsKey(recordId)
+        _uiState.update { state ->
+            state.copy(quizSelections = state.quizSelections + (recordId to optionIndex))
+        }
+        if (!alreadyAnswered) {
+            viewModelScope.launch {
+                prefsRepo.recordQuizAttempt(optionIndex == correctIndex)
+            }
         }
     }
 

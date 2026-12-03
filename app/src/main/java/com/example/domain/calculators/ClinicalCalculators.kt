@@ -157,6 +157,20 @@ enum class CalculatorId(
         category = CalculatorCategory.PSYCHIATRY,
         formula = "Sum of 3 consumption items scored 0–4; range 0–12 (Positive: ≥4 men, ≥3 women)",
         reference = "Bush K et al. Arch Intern Med. 1998;158(16):1789-1795."
+    ),
+    CIWA_AR(
+        title = "CIWA-Ar Alcohol Withdrawal",
+        shortDescription = "10-item alcohol withdrawal severity & benzodiazepine guide",
+        category = CalculatorCategory.PSYCHIATRY,
+        formula = "Sum of 9 items (0–7) + Orientation (0–4); range 0–67 (<8 mild, 8–15 moderate, ≥16 severe)",
+        reference = "Sullivan JT et al. Br J Addict. 1989;84(11):1353-1357."
+    ),
+    C_SSRS(
+        title = "C-SSRS Suicide Risk Screener",
+        shortDescription = "6-item Columbia suicide severity triage screener",
+        category = CalculatorCategory.PSYCHIATRY,
+        formula = "Structured Yes/No triage across passive/active ideation, intent, plan & suicidal behaviour",
+        reference = "Posner K et al. Am J Psychiatry. 2011;168(12):1266-1277."
     )
 }
 
@@ -585,7 +599,7 @@ object ClinicalCalculators {
         require(weightKg > 0 && mgPerKgPerDay > 0 && dosesPerDay > 0)
         val rawDaily = weightKg * mgPerKgPerDay
         val capped = maxDailyDoseMg != null && maxDailyDoseMg > 0 && rawDaily > maxDailyDoseMg
-        val effectiveDaily = if (capped) maxDailyDoseMg!! else rawDaily
+        val effectiveDaily = if (capped) maxDailyDoseMg else rawDaily
         val perDoseMg = effectiveDaily / dosesPerDay
 
         val details = mutableListOf(
@@ -752,6 +766,79 @@ object ClinicalCalculators {
             unit = "/ 12",
             interpretation = interp,
             tone = tone
+        )
+    }
+
+    /** 20. CIWA-Ar Alcohol Withdrawal Scale */
+    fun ciwaAr(itemScores: List<Int>): CalculatorResult {
+        val first9 = (0 until 9).sumOf { idx -> (itemScores.getOrNull(idx) ?: 0).coerceIn(0, 7) }
+        val orientation = (itemScores.getOrNull(9) ?: 0).coerceIn(0, 4)
+        val total = first9 + orientation
+
+        val (interp, tone) = when {
+            total >= 16 -> "Severe withdrawal (≥16) — high risk of delirium tremens/seizures; urgent pharmacotherapy, parenteral thiamine, and close inpatient monitoring." to SeverityTone.HIGH_RISK
+            total >= 8 -> "Moderate withdrawal (8–15) — initiate symptom-triggered benzodiazepine therapy and oral/parenteral thiamine." to SeverityTone.CAUTION
+            else -> "Mild / minimal withdrawal (<8) — supportive care and serial reassessment; routine benzodiazepines usually not required." to SeverityTone.NORMAL
+        }
+        return CalculatorResult(
+            primaryValue = total.toString(),
+            unit = "/ 67",
+            interpretation = interp,
+            tone = tone,
+            secondaryDetails = listOf(
+                "Severity Band" to when {
+                    total >= 16 -> "Severe (≥16)"
+                    total >= 8 -> "Moderate (8–15)"
+                    else -> "Minimal/Mild (0–7)"
+                }
+            )
+        )
+    }
+
+    /** 21. C-SSRS 6-Item Suicide Risk Triage Screener */
+    fun cSsrs(
+        q1WishDead: Boolean,
+        q2SuicidalThoughts: Boolean,
+        q3ThoughtsWithMethod: Boolean,
+        q4IntentWithoutPlan: Boolean,
+        q5PlanAndIntent: Boolean,
+        q6BehaviourLifetime: Boolean,
+        q6BehaviourPast3Months: Boolean
+    ): CalculatorResult {
+        val anyPositive = q1WishDead || q2SuicidalThoughts || q3ThoughtsWithMethod ||
+            q4IntentWithoutPlan || q5PlanAndIntent || q6BehaviourLifetime || q6BehaviourPast3Months
+
+        val (level, interp, tone) = when {
+            q4IntentWithoutPlan || q5PlanAndIntent || q6BehaviourPast3Months -> Triple(
+                "High Risk",
+                "High acute suicide risk (intent, plan, or recent behaviour within 3 months) — immediate psychiatric crisis intervention, continuous observation, and lethal-means restriction.",
+                SeverityTone.HIGH_RISK
+            )
+            q3ThoughtsWithMethod || q6BehaviourLifetime -> Triple(
+                "Moderate Risk",
+                "Moderate suicide risk (ideation with method or lifetime suicidal behaviour) — prompt specialist psychiatric evaluation and structured safety planning.",
+                SeverityTone.HIGH_RISK
+            )
+            q1WishDead || q2SuicidalThoughts -> Triple(
+                "Low Risk",
+                "Low risk (passive wish to die or non-specific thoughts without method/intent/plan) — outpatient mental health evaluation, crisis contacts, and safety planning.",
+                SeverityTone.CAUTION
+            )
+            else -> Triple(
+                "No Risk Flag",
+                "Negative screen — no suicidal ideation or behaviour endorsed on C-SSRS triage items.",
+                SeverityTone.NORMAL
+            )
+        }
+
+        return CalculatorResult(
+            primaryValue = level,
+            unit = "C-SSRS Triage",
+            interpretation = interp,
+            tone = tone,
+            safetyAlert = if (anyPositive) {
+                "Positive suicide risk screen — perform immediate clinical risk formulation & safety planning. India Tele-MANAS: 14416 · Emergency: 112."
+            } else null
         )
     }
 }
