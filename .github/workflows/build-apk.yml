@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Android APK
+    name: Build EvidenceIndia APK
     runs-on: ubuntu-latest
 
     steps:
@@ -38,16 +38,36 @@ jobs:
           java-version: '21'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses || true
+      - name: Install Android SDK 36.1 & accept licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ] && [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
+          fi
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDKMANAGER (SDK root: $SDK_ROOT)"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36.1" || true
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
 
       - name: Restore debug keystore
         run: |
-          if [ -f debug.keystore.base64 ]; then
-            base64 --decode debug.keystore.base64 > debug.keystore
-          else
+          if [ -s debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > debug.keystore || rm -f debug.keystore
+          fi
+          if [ ! -s debug.keystore ]; then
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -60,19 +80,27 @@ jobs:
       - name: Ensure local env file exists
         run: touch .env
 
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
-
-      - name: Set up Gradle caching
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.3.1'
+          cache-provider: basic
+          validate-wrappers: false
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Prepare downloadable Debug APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/EvidenceIndia-debug.apk
+          DEBUG_APK="$(find app/build/outputs/apk/debug -maxdepth 2 -type f -name '*.apk' | head -n 1)"
+          if [ -z "$DEBUG_APK" ] || [ ! -f "$DEBUG_APK" ]; then
+            echo "ERROR: Debug APK not found under app/build/outputs/apk/debug"
+            ls -laR app/build/outputs/apk || true
+            exit 1
+          fi
+          cp "$DEBUG_APK" dist/EvidenceIndia-debug.apk
+          ls -lh dist/EvidenceIndia-debug.apk
 
       - name: Build Signed Release APK (when keystore secrets are configured)
         env:
@@ -81,9 +109,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
-            KEYSTORE_PATH="$PWD/my-upload-key.jks" ./gradlew :app:assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk dist/EvidenceIndia-release.apk
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > my-upload-key.jks
+            KEYSTORE_PATH="$PWD/my-upload-key.jks" gradle :app:assembleRelease --no-daemon --no-configuration-cache --stacktrace
+            RELEASE_APK="$(find app/build/outputs/apk/release -maxdepth 2 -type f -name '*.apk' | head -n 1)"
+            if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then
+              cp "$RELEASE_APK" dist/EvidenceIndia-release.apk
+              ls -lh dist/EvidenceIndia-release.apk
+            fi
           else
             echo "Release keystore secrets not set; skipping release APK."
           fi
@@ -96,11 +128,43 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      - name: Write APK download summary
+        run: |
+          {
+            echo "## EvidenceIndia APK Ready"
+            echo ""
+            echo "Download the **EvidenceIndia-APK** bundle from the **Artifacts** section below."
+            echo ""
+            echo "| File | Size |"
+            echo "| --- | --- |"
+            for apk in dist/*.apk; do
+              echo "| \`$(basename "$apk")\` | $(du -h "$apk" | cut -f1) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Resolve Release Tag
+        id: release_meta
+        if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true))
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            TAG="$REF_NAME"
+          else
+            TAG="$(printf '%s' "$INPUT_TAG" | tr -d '[:space:]')"
+            if [ -z "$TAG" ]; then
+              TAG="v1.0.${RUN_NUMBER}"
+            fi
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub Release (on tag push or manual opt-in)
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
+        if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
-          name: EvidenceIndia ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: EvidenceIndia ${{ steps.release_meta.outputs.tag }}
           generate_release_notes: true
           files: dist/*.apk
